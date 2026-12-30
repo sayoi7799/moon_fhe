@@ -8,11 +8,23 @@ import {
 }
 
 // Values
+pub fn add(@params.Context, Ciphertext, Ciphertext) -> Ciphertext raise BfvError
+
+pub fn add_plain(@params.Context, Ciphertext, Plaintext) -> Ciphertext raise BfvError
+
 pub fn decrypt(@params.Context, SecretKey, Ciphertext) -> Plaintext raise BfvError
 
 pub fn encrypt(@params.Context, PublicKey, Plaintext, @sample.RandomSource) -> Ciphertext raise BfvError
 
+pub fn mul_plain(@params.Context, Ciphertext, Plaintext) -> Ciphertext raise BfvError
+
+pub fn negate(@params.Context, Ciphertext) -> Ciphertext raise BfvError
+
 pub fn noise_budget(@params.Context, SecretKey, Ciphertext) -> Int32 raise BfvError
+
+pub fn sub(@params.Context, Ciphertext, Ciphertext) -> Ciphertext raise BfvError
+
+pub fn sub_plain(@params.Context, Ciphertext, Plaintext) -> Ciphertext raise BfvError
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -21,6 +33,7 @@ pub(all) suberror BfvError {
   PlaintextTooLong(length~ : Int32, degree~ : Int32)
   PlaintextOutOfRange(index~ : Int32, value~ : UInt64)
   NoiseBudgetExhausted
+  TransparentResult
   Random(@sample.RandomError)
 }
 

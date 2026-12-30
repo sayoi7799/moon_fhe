@@ -15,6 +15,8 @@ pub(all) suberror ParamsError {
   /// The plaintext modulus must be at least 2, at most 32 bits long, and
   /// smaller than every prime of the coefficient modulus.
   InvalidPlainModulus(UInt64)
+  /// No prime of this length, at most 32 bits, supports batching.
+  NoBatchingModulus(degree~ : Int32, bits~ : Int32)
 }
 
 ///|
@@ -96,6 +98,24 @@ pub fn Params::seal_default(
     _ => raise UnsupportedDegree(degree)
   }
   Params::new(degree, coeff_modulus, plain_modulus)
+}
+
+///|
+/// The largest prime of the given length that supports batching: the plaintext
+/// space then holds `degree` independent integers. Same choice as SEAL's
+/// `PlainModulus::Batching`.
+pub fn batching_plain_modulus(
+  degree : Int32,
+  bits : Int32,
+) -> UInt64 raise ParamsError {
+  ignore(max_modulus_bits(degree))
+  if bits > 32 {
+    raise NoBatchingModulus(degree~, bits~)
+  }
+  let primes = @modarith.find_primes(2 * degree.to_uint64(), bits, 1) catch {
+    _ => raise NoBatchingModulus(degree~, bits~)
+  }
+  primes[0]
 }
 
 ///|

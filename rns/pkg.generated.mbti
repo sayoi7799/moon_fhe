@@ -37,6 +37,7 @@ pub fn RnsBase::sub(Self, RnsPoly, RnsPoly) -> RnsPoly
 
 type RnsPoly
 pub fn RnsPoly::from_limbs(Array[@ntt.Poly]) -> Self
+pub fn RnsPoly::is_zero(Self) -> Bool
 pub fn RnsPoly::limb(Self, Int32) -> @ntt.Poly
 pub fn RnsPoly::prefix(Self, Int32) -> Self
 pub fn RnsPoly::size(Self) -> Int32

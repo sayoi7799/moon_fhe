@@ -109,6 +109,11 @@ pub fn RnsPoly::size(self : RnsPoly) -> Int32 {
 }
 
 ///|
+pub fn RnsPoly::is_zero(self : RnsPoly) -> Bool {
+  self.limbs.iter().all(limb => limb.is_zero())
+}
+
+///|
 /// The residues modulo the first `count` primes.
 pub fn RnsPoly::prefix(self : RnsPoly, count : Int32) -> RnsPoly {
   { limbs: self.limbs[:count].to_owned(), }

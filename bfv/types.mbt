@@ -10,6 +10,10 @@ pub(all) suberror BfvError {
   /// The noise has destroyed the message, or the secret key is not the one the
   /// ciphertext was encrypted for. No plaintext can be recovered.
   NoiseBudgetExhausted
+  /// The result would hold its message in the clear, because every polynomial
+  /// but the first is zero. This happens when multiplying by zero or
+  /// subtracting a ciphertext from itself.
+  TransparentResult
   /// The random source failed.
   Random(@sample.RandomError)
 }
@@ -66,6 +70,23 @@ pub fn Plaintext::from_coeffs(
     padded[i] = value
   }
   { coeffs: padded, }
+}
+
+///|
+/// Plaintexts carry no parameters, so every use checks them again.
+fn Plaintext::validate(
+  self : Plaintext,
+  context : @params.Context,
+) -> Unit raise BfvError {
+  if self.coeffs.length() != context.params().degree() {
+    raise ParameterMismatch
+  }
+  let t = context.params().plain_modulus()
+  for index, value in self.coeffs {
+    if value >= t {
+      raise PlaintextOutOfRange(index~, value~)
+    }
+  }
 }
 
 ///|

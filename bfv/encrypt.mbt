@@ -52,17 +52,10 @@ fn scale_message(
   context : @params.Context,
   plaintext : Plaintext,
 ) -> @rns.RnsPoly raise BfvError {
+  plaintext.validate(context)
   let base = context.data_base()
   let t = context.params().plain_modulus()
   let m = plaintext.coeffs
-  if m.length() != base.degree() {
-    raise ParameterMismatch
-  }
-  for index, value in m {
-    if value >= t {
-      raise PlaintextOutOfRange(index~, value~)
-    }
-  }
   let (delta, remainder) = base
     .product()
     .div_rem(@bigint.BigInt::from_uint64(t))

@@ -101,6 +101,18 @@ pub fn Poly::to_residues(self : Poly) -> FixedArray[UInt64] {
 }
 
 ///|
+#cfg(target="native")
+pub fn Poly::is_zero(self : Poly) -> Bool {
+  self.data.iter().all(x => x == 0)
+}
+
+///|
+#cfg(not(target="native"))
+pub fn Poly::is_zero(self : Poly) -> Bool {
+  self.data.iter().all(x => x == 0.0)
+}
+
+///|
 /// Coefficients to NTT values, in SEAL's order.
 pub fn Ring::forward(self : Ring, a : Poly) -> Poly {
   let data = a.data.copy()

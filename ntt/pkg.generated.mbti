@@ -20,6 +20,7 @@ pub(all) suberror RingError {
 
 // Types and methods
 type Poly
+pub fn Poly::is_zero(Self) -> Bool
 pub fn Poly::to_residues(Self) -> FixedArray[UInt64]
 
 type ReferenceRing

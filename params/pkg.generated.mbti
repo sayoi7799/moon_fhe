@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn batching_plain_modulus(Int32, Int32) -> UInt64 raise ParamsError
+
 pub fn max_modulus_bits(Int32) -> Int32 raise ParamsError
 
 // Errors
@@ -17,6 +19,7 @@ pub(all) suberror ParamsError {
   Insecure(degree~ : Int32, bits~ : Int32, max_bits~ : Int32)
   InvalidCoeffModulus(UInt64)
   InvalidPlainModulus(UInt64)
+  NoBatchingModulus(degree~ : Int32, bits~ : Int32)
 }
 
 // Types and methods

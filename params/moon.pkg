@@ -1,9 +1,6 @@
 import {
   "sayoi7799/moon_fhe/blake2b",
+  "sayoi7799/moon_fhe/modarith",
   "sayoi7799/moon_fhe/rns",
   "moonbitlang/core/bigint",
 }
-
-import {
-  "sayoi7799/moon_fhe/modarith",
-} for "test"
