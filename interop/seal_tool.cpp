@@ -73,6 +73,83 @@ static void fresh_noise()
     }
 }
 
+static SEALContext default_context(std::size_t degree)
+{
+    EncryptionParameters parms(scheme_type::bfv);
+    parms.set_poly_modulus_degree(degree);
+    parms.set_coeff_modulus(CoeffModulus::BFVDefault(degree));
+    parms.set_plain_modulus(PlainModulus::Batching(degree, 20));
+    return SEALContext(parms);
+}
+
+// Coefficients of the batch encoding of v[i] = (i^2 + 3i + 1) mod t.
+static void batch_vectors()
+{
+    for (std::size_t degree : { 4096, 8192 })
+    {
+        SEALContext context = default_context(degree);
+        const Modulus &t = context.key_context_data()->parms().plain_modulus();
+        BatchEncoder encoder(context);
+        std::vector<std::uint64_t> values(degree);
+        for (std::uint64_t i = 0; i < degree; i++)
+        {
+            values[i] = (i * i + 3 * i + 1) % t.value();
+        }
+        Plaintext plain;
+        encoder.encode(values, plain);
+        std::uint64_t checksum = 0;
+        for (std::size_t i = 0; i < degree; i++)
+        {
+            checksum = util::multiply_uint_mod(checksum, 3, t);
+            checksum = util::add_uint_mod(checksum, plain[i], t);
+        }
+        std::cout << "(" << degree << ", " << plain[0] << ", " << plain[1] << ", " << plain[degree - 1] << ", "
+                  << checksum << "),\n";
+    }
+}
+
+// Noise budget after 16 additions, and after one plaintext multiplication.
+static void evaluate_noise()
+{
+    for (std::size_t degree : { 4096, 8192 })
+    {
+        SEALContext context = default_context(degree);
+        std::uint64_t t = context.key_context_data()->parms().plain_modulus().value();
+        Evaluator evaluator(context);
+        int low[2] = { 1000, 1000 }, high[2] = { 0, 0 };
+        for (int round = 0; round < 40; round++)
+        {
+            KeyGenerator keygen(context);
+            PublicKey public_key;
+            keygen.create_public_key(public_key);
+            Encryptor encryptor(context, public_key);
+            Decryptor decryptor(context, keygen.secret_key());
+            Plaintext plain(degree);
+            for (std::uint64_t j = 0; j < degree; j++)
+            {
+                plain[j] = (j * j * j + 12345 * j + static_cast<std::uint64_t>(round)) % t;
+            }
+            Ciphertext encrypted, results[2];
+            encryptor.encrypt(plain, encrypted);
+            evaluator.multiply_plain(encrypted, plain, results[1]);
+            results[0] = encrypted;
+            for (int i = 1; i < 16; i++)
+            {
+                encryptor.encrypt(plain, encrypted);
+                evaluator.add_inplace(results[0], encrypted);
+            }
+            for (int k = 0; k < 2; k++)
+            {
+                int budget = decryptor.invariant_noise_budget(results[k]);
+                low[k] = std::min(low[k], budget);
+                high[k] = std::max(high[k], budget);
+            }
+        }
+        std::cout << degree << ": sum of 16 " << low[0] << ".." << high[0] << ", multiply_plain " << low[1] << ".."
+                  << high[1] << "\n";
+    }
+}
+
 int main(int argc, char **argv)
 {
     std::string command = argc > 1 ? argv[1] : "";
@@ -86,6 +163,16 @@ int main(int argc, char **argv)
         fresh_noise();
         return 0;
     }
-    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise\n";
+    if (command == "batch-vectors")
+    {
+        batch_vectors();
+        return 0;
+    }
+    if (command == "evaluate-noise")
+    {
+        evaluate_noise();
+        return 0;
+    }
+    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise | batch-vectors | evaluate-noise\n";
     return 2;
 }

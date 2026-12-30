@@ -1,0 +1,174 @@
+///|
+priv struct Fixture {
+  context : @params.Context
+  encoder : @encoder.BatchEncoder
+  secret_key : @bfv.SecretKey
+  public_key : @bfv.PublicKey
+  source : @sample.RandomSource
+  rng : @splitmix.RandomState
+}
+
+///|
+fn Fixture::new(params : @params.Params, seed : UInt64) -> Fixture raise {
+  let context = @params.Context::new(params)
+  let source = @sample.RandomSource::insecure_seeded_for_testing(seed)
+  let secret_key = @bfv.SecretKey::generate(context, source)
+  {
+    context,
+    encoder: @encoder.BatchEncoder::new(context),
+    secret_key,
+    public_key: @bfv.PublicKey::generate(context, secret_key, source),
+    source,
+    rng: @splitmix.RandomState(seed~),
+  }
+}
+
+///|
+fn Fixture::values(self : Fixture) -> Array[UInt64] {
+  let t = self.context.params().plain_modulus()
+  Array::makei(self.encoder.slots(), _ => {
+    let r = self.rng.next_uint64()
+    if r % 8 == 0 {
+      t - 1
+    } else {
+      r % t
+    }
+  })
+}
+
+///|
+fn Fixture::encrypt(
+  self : Fixture,
+  values : Array[UInt64],
+) -> @bfv.Ciphertext raise {
+  let plaintext = self.encoder.encode(values)
+  @bfv.encrypt(self.context, self.public_key, plaintext, self.source)
+}
+
+///|
+fn Fixture::decrypt(
+  self : Fixture,
+  ciphertext : @bfv.Ciphertext,
+) -> Array[UInt64] raise {
+  let plaintext = @bfv.decrypt(self.context, self.secret_key, ciphertext)
+  self.encoder.decode(plaintext).iter().to_array()
+}
+
+///|
+/// Apply random operations to an encrypted register and, slot by slot, to the
+/// same values in the clear.
+fn Fixture::run_sequence(self : Fixture, length : Int32) -> Unit raise {
+  let context = self.context
+  let t = context.params().plain_modulus()
+  let mut clear = self.values()
+  let mut encrypted = self.encrypt(clear)
+  let mut multiplications = 0
+  for _ in 0..<length {
+    let operand = self.values()
+    let zip = f => clear.mapi((i, x) => f(x, operand[i]))
+    let plain = self.encoder.encode(operand)
+    match self.rng.next_uint64() % 7 {
+      0 => {
+        encrypted = @bfv.add(context, encrypted, self.encrypt(operand))
+        clear = zip((x, y) => (x + y) % t)
+      }
+      1 => {
+        encrypted = @bfv.sub(context, encrypted, self.encrypt(operand))
+        clear = zip((x, y) => (x + t - y) % t)
+      }
+      2 => {
+        encrypted = @bfv.sub(context, self.encrypt(operand), encrypted)
+        clear = zip((x, y) => (y + t - x) % t)
+      }
+      3 => {
+        encrypted = @bfv.negate(context, encrypted)
+        clear = zip((x, _) => (t - x) % t)
+      }
+      4 => {
+        encrypted = @bfv.add_plain(context, encrypted, plain)
+        clear = zip((x, y) => (x + y) % t)
+      }
+      5 => {
+        encrypted = @bfv.sub_plain(context, encrypted, plain)
+        clear = zip((x, y) => (x + t - y) % t)
+      }
+      _ =>
+        if multiplications < 3 {
+          multiplications = multiplications + 1
+          encrypted = @bfv.mul_plain(context, encrypted, plain)
+          clear = zip((x, y) => x * y % t)
+        }
+    }
+  }
+  assert_eq(self.decrypt(encrypted), clear)
+}
+
+///|
+test "2000 random operation sequences agree with plain arithmetic" {
+  // Each t is a prime that is 1 modulo 128, as batching requires.
+  let primes = @modarith.find_primes(128, 45, 3)
+  for t in ([257, 641, 65537, 1032193] : Array[UInt64]) {
+    let params = @params.Params::insecure_for_testing(64, primes, t)
+    let fixture = Fixture::new(params, t)
+    for _ in 0..<500 {
+      fixture.run_sequence(6)
+    }
+  }
+}
+
+///|
+test "random sequences agree with default parameters" {
+  let large = Fixture::new(@params.Params::seal_default(8192), 60)
+  for _ in 0..<3 {
+    large.run_sequence(8)
+  }
+}
+
+///|
+test "noise after each operation matches SEAL" {
+  // `seal_tool evaluate-noise`: sum of 16 fresh ciphertexts 42..43 and
+  // 144..144; one multiplication by a random plaintext 20..21 and 121..122.
+  // One bit of slack, as for fresh ciphertexts.
+  for case in [(4096, 41, 44, 19, 22), (8192, 143, 145, 120, 123)] {
+    let (degree, sum_low, sum_high, product_low, product_high) = case
+    let f = Fixture::new(@params.Params::seal_default(degree), 61)
+    let budget = c => @bfv.noise_budget(f.context, f.secret_key, c)
+    let values = f.values()
+    let first = f.encrypt(values)
+    let mut sum = first
+    for _ in 1..<16 {
+      sum = @bfv.add(f.context, sum, f.encrypt(values))
+    }
+    let sum_budget = budget(sum)
+    assert_true(sum_budget >= sum_low && sum_budget <= sum_high)
+    let plain = f.encoder.encode(values)
+    let product_budget = budget(@bfv.mul_plain(f.context, first, plain))
+    assert_true(product_budget >= product_low && product_budget <= product_high)
+  }
+}
+
+///|
+test "growing noise ends in an error, never in a wrong result" {
+  let f = Fixture::new(@params.Params::seal_default(4096), 62)
+  let t = f.context.params().plain_modulus()
+  let factor = f.values()
+  let plain = f.encoder.encode(factor)
+  let mut clear = f.values()
+  let mut encrypted = f.encrypt(clear)
+  let mut successes = 0
+  let mut exhausted = false
+  for _ in 0..<5 {
+    encrypted = @bfv.mul_plain(f.context, encrypted, plain)
+    clear = clear.mapi((i, x) => x * factor[i] % t)
+    try {
+      assert_eq(f.decrypt(encrypted), clear)
+      // Once exhausted, the budget must not come back.
+      assert_false(exhausted)
+      successes = successes + 1
+    } catch {
+      @bfv.NoiseBudgetExhausted => exhausted = true
+      e => raise e
+    }
+  }
+  assert_true(successes >= 1 && exhausted)
+}

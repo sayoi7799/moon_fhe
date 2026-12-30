@@ -1,0 +1,33 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/encoder"
+
+import {
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/bfv",
+  "sayoi7799/moon_fhe/params",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror EncoderError {
+  BatchingUnsupported(UInt64)
+  TooManyValues(length~ : Int32, slots~ : Int32)
+  ValueOutOfRange(index~ : Int32, value~ : UInt64)
+  SignedValueOutOfRange(index~ : Int32, value~ : Int64)
+  ParameterMismatch
+}
+
+// Types and methods
+type BatchEncoder
+pub fn BatchEncoder::decode(Self, @bfv.Plaintext) -> FixedArray[UInt64] raise EncoderError
+pub fn BatchEncoder::decode_signed(Self, @bfv.Plaintext) -> FixedArray[Int64] raise EncoderError
+pub fn BatchEncoder::encode(Self, ArrayView[UInt64]) -> @bfv.Plaintext raise EncoderError
+pub fn BatchEncoder::encode_signed(Self, ArrayView[Int64]) -> @bfv.Plaintext raise EncoderError
+pub fn BatchEncoder::new(@params.Context) -> Self raise EncoderError
+pub fn BatchEncoder::slots(Self) -> Int32
+
+// Type aliases
+
+// Traits

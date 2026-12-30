@@ -17,3 +17,5 @@ cmake --build _build/interop --config Release
 |---|---|---|
 | `seal_tool ntt-vectors` | 每个默认素数的单位根、部分 NTT 输出和全部输出的校验和 | `ntt/ring_test.mbt` |
 | `seal_tool fresh-noise` | 默认参数下 200 次全新加密的噪声预算范围 | `bfv/encrypt_test.mbt` |
+| `seal_tool batch-vectors` | 批处理编码的部分系数和校验和 | `encoder/encoder_test.mbt` |
+| `seal_tool evaluate-noise` | 16 次加法、1 次明文乘法后的噪声预算范围 | `encoder/homomorphic_test.mbt` |
