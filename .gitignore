@@ -5,3 +5,4 @@ target/
 .moonagent/
 *.exe
 *.obj
+private/
