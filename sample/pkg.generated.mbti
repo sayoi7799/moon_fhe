@@ -1,0 +1,33 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/sample"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn centered_binomial(RandomSource, Int32) -> FixedArray[Int32] raise RandomError
+
+pub fn ternary(RandomSource, Int32) -> FixedArray[Int32] raise RandomError
+
+pub fn uniform(RandomSource, Int32, UInt64) -> FixedArray[UInt64] raise RandomError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror RandomError {
+  Unavailable
+  WrongLength(expected~ : Int32, actual~ : Int32)
+  NotRandom
+  Failed(String)
+}
+
+// Types and methods
+type RandomSource
+pub fn RandomSource::bytes(Self, Int32) -> Bytes raise RandomError
+pub fn RandomSource::from_function((Int32) -> Bytes raise RandomError) -> Self
+pub fn RandomSource::insecure_seeded_for_testing(UInt64) -> Self
+pub fn RandomSource::system() -> Self
+
+// Type aliases
+
+// Traits
