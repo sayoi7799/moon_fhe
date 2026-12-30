@@ -126,4 +126,6 @@ BEHZ 的基转换是近似的，结果和精确版会差一点噪声，因此**�
 | cli / examples | 互通测试入口、加密工资统计 | 全部 |
 
 误差分布与 SEAL 默认一致：中心二项分布，标准差约 3.2。
-随机源由调用方传入。平台安全随机源考虑用 `moonbitstack/moonseed`（Apache-2.0，js、wasm、native 都支持），用之前再审一遍源码。wasm-gc 需要宿主提供 `random_get`，没有时报错，不退回伪随机数。
+随机源由调用方传入，或用 `RandomSource::system()`。后者直接用标准库的 `@env.rand`：native 调用操作系统的安全随机源，js 调用 `crypto.getRandomValues`。原计划用 `moonbitstack/moonseed`，审源码后发现它也只是包了一层 `@env.rand`，所以不引入这个依赖。标准库在 wasm-gc 上不提供随机源，此时报 `Unavailable`，必须由调用方传入，不会退回伪随机数。
+
+明文模数 t 目前最长 32 位，且必须小于每个素数。

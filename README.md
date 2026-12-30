@@ -5,7 +5,7 @@
 > **安全警告：本项目未经安全审计，不要用于生产。**
 > BFV 不能防止主动篡改密文的攻击。不要把解密结果直接返回给不可信的一方。
 
-开发中，目前还不能加密。已完成的部分见 [CHANGELOG.md](CHANGELOG.md)，设计说明见 [docs/design.md](docs/design.md)。
+开发中。目前可以生成密钥、加密和解密，还不能对密文做计算。已完成的部分见 [CHANGELOG.md](CHANGELOG.md)，设计说明见 [docs/design.md](docs/design.md)。
 
 ## 开发
 
