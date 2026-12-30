@@ -1,0 +1,46 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/ntt"
+
+import {
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/modarith",
+}
+
+// Values
+pub const MAX_NTT_MODULUS_BITS : Int32 = 50
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror RingError {
+  InvalidDegree(Int32)
+  UnsupportedModulus(UInt64)
+  LengthMismatch(expected~ : Int32, actual~ : Int32)
+  CoefficientOutOfRange(index~ : Int32, value~ : UInt64)
+}
+
+// Types and methods
+type Poly
+pub fn Poly::to_residues(Self) -> FixedArray[UInt64]
+
+type ReferenceRing
+pub fn ReferenceRing::forward(Self, FixedArray[UInt64]) -> Unit
+pub fn ReferenceRing::inverse(Self, FixedArray[UInt64]) -> Unit
+pub fn ReferenceRing::new(Int32, UInt64) -> Self raise RingError
+
+type Ring
+pub fn Ring::add(Self, Poly, Poly) -> Poly
+pub fn Ring::degree(Self) -> Int32
+pub fn Ring::forward(Self, Poly) -> Poly
+pub fn Ring::from_residues(Self, FixedArray[UInt64]) -> Poly raise RingError
+pub fn Ring::inverse(Self, Poly) -> Poly
+pub fn Ring::modulus(Self) -> @modarith.Modulus
+pub fn Ring::mul(Self, Poly, Poly) -> Poly
+pub fn Ring::neg(Self, Poly) -> Poly
+pub fn Ring::new(Int32, UInt64) -> Self raise RingError
+pub fn Ring::pointwise(Self, Poly, Poly) -> Poly
+pub fn Ring::scale(Self, Poly, UInt64) -> Poly
+pub fn Ring::sub(Self, Poly, Poly) -> Poly
+
+// Type aliases
+
+// Traits
