@@ -5,7 +5,19 @@
 > **安全警告：本项目未经安全审计，不要用于生产。**
 > BFV 不能防止主动篡改密文的攻击。不要把解密结果直接返回给不可信的一方。
 
-开发中。目前可以生成密钥、加密和解密，还不能对密文做计算。已完成的部分见 [CHANGELOG.md](CHANGELOG.md)，设计说明见 [docs/design.md](docs/design.md)。
+开发中。目前可以加密、解密，对密文做加减，以及和明文做加减乘。密文乘密文、旋转和读写 SEAL 文件还没有完成。已完成的部分见 [CHANGELOG.md](CHANGELOG.md)，设计说明见 [docs/design.md](docs/design.md)。
+
+## 示例：加密工资统计
+
+每个员工加密三个月的工资，服务端只拿到密文就算出每月总额，再由客户端解密。
+
+```bash
+moon run examples/payroll --target native
+```
+
+`js` 也可以运行。wasm-gc 没有内置的安全随机源，需要调用方用 `RandomSource::from_function` 传入。
+
+结果按明文模数 t 取余，所以 t 必须大于可能出现的最大总额。
 
 ## 开发
 

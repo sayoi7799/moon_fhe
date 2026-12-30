@@ -30,6 +30,8 @@ jobs:
       - run: moon test --target js
       - run: moon test --target wasm-gc
       - run: moon test --target native
+      - run: moon run examples/payroll --target native
+      - run: moon run examples/payroll --target js
       - run: moon fmt --check
       - name: Generated interfaces are up to date
         run: |
