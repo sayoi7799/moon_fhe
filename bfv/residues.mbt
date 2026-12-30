@@ -115,6 +115,14 @@ pub fn RelinKeys::from_residues(
   context : @params.Context,
   parts : Array[Array[Residues]],
 ) -> RelinKeys raise BfvError {
+  { id: context.key_id(), key: import_key(context, parts), }
+}
+
+///|
+fn import_key(
+  context : @params.Context,
+  parts : Array[Array[Residues]],
+) -> KeySwitchKey raise BfvError {
   if parts.length() != context.data_base().size() {
     raise MalformedResidues
   }
@@ -122,7 +130,50 @@ pub fn RelinKeys::from_residues(
   for part in parts {
     pairs.push(import_pair(context, part))
   }
-  { id: context.key_id(), key: { parts: pairs, }, }
+  { parts: pairs, }
+}
+
+///|
+/// The exponents e for which there is a key, in ascending order.
+pub fn GaloisKeys::exponents(self : GaloisKeys) -> Array[Int32] {
+  let exponents = self.keys.keys().to_array()
+  exponents.sort()
+  exponents
+}
+
+///|
+/// The key for one exponent, in the same form as `RelinKeys::to_residues`.
+pub fn GaloisKeys::to_residues(
+  self : GaloisKeys,
+  exponent : Int32,
+) -> Array[Array[Residues]]? {
+  self.keys
+  .get(exponent)
+  .map(key => key.parts.map(part => [export_poly(part.0), export_poly(part.1)]))
+}
+
+///|
+/// A set without keys, to be filled with `insert_residues`.
+pub fn GaloisKeys::empty(context : @params.Context) -> GaloisKeys {
+  { id: context.key_id(), keys: {}, }
+}
+
+///|
+/// Add one key. The exponent must be odd and between 3 and 2n - 1.
+pub fn GaloisKeys::insert_residues(
+  self : GaloisKeys,
+  context : @params.Context,
+  exponent : Int32,
+  parts : Array[Array[Residues]],
+) -> Unit raise BfvError {
+  if self.id != context.key_id() {
+    raise ParameterMismatch
+  }
+  let order = 2 * context.params().degree()
+  if exponent < 3 || exponent >= order || exponent % 2 == 0 {
+    raise MalformedResidues
+  }
+  self.keys[exponent] = import_key(context, parts)
 }
 
 ///|

@@ -36,3 +36,25 @@ test "conversion, scalar addition and signed embedding" {
     }
   }
 }
+
+///|
+test "substitution matches its definition" {
+  let rng = @splitmix.RandomState(seed=21)
+  let n = 16
+  for q in ([97, 0xffffee001] : Array[UInt64]) {
+    let ring = @ntt.Ring::new(n, q)
+    let m = ring.modulus()
+    let a = random_residues(rng, n, q)
+    a[3] = 0
+    for exponent = 1; exponent < 2 * n; exponent = exponent + 2 {
+      let expected = FixedArray::make(n, 0UL)
+      for i in 0..<n {
+        let power = i * exponent
+        let k = power % n
+        expected[k] = if power / n % 2 == 0 { a[i] } else { m.neg(a[i]) }
+      }
+      let actual = ring.substitute(ring.from_residues(a), exponent)
+      assert_true(actual.to_residues() == expected)
+    }
+  }
+}

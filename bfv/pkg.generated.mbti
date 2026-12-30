@@ -26,6 +26,10 @@ pub fn noise_budget(@params.Context, SecretKey, Ciphertext) -> Int32 raise BfvEr
 
 pub fn relinearize(@params.Context, Ciphertext, RelinKeys) -> Ciphertext raise BfvError
 
+pub fn rotate_columns(@params.Context, Ciphertext, GaloisKeys) -> Ciphertext raise BfvError
+
+pub fn rotate_rows(@params.Context, Ciphertext, Int32, GaloisKeys) -> Ciphertext raise BfvError
+
 pub fn sub(@params.Context, Ciphertext, Ciphertext) -> Ciphertext raise BfvError
 
 pub fn sub_plain(@params.Context, Ciphertext, Plaintext) -> Ciphertext raise BfvError
@@ -40,6 +44,9 @@ pub(all) suberror BfvError {
   TransparentResult
   CiphertextTooLarge(Int32)
   CannotRelinearize(Int32)
+  CannotRotate(Int32)
+  InvalidRotation(Int32)
+  MissingGaloisKey(Int32?)
   MalformedResidues
   NotTernary
   Random(@sample.RandomError)
@@ -51,6 +58,13 @@ pub fn Ciphertext::from_residues(@params.Context, Array[Array[FixedArray[UInt64]
 pub fn Ciphertext::residues(Self, Int32, Int32) -> FixedArray[UInt64]
 pub fn Ciphertext::size(Self) -> Int32
 pub fn Ciphertext::to_residues(Self) -> Array[Array[FixedArray[UInt64]]]
+
+type GaloisKeys
+pub fn GaloisKeys::empty(@params.Context) -> Self
+pub fn GaloisKeys::exponents(Self) -> Array[Int32]
+pub fn GaloisKeys::generate(@params.Context, SecretKey, @sample.RandomSource, steps? : Array[Int32], columns? : Bool) -> Self raise BfvError
+pub fn GaloisKeys::insert_residues(Self, @params.Context, Int32, Array[Array[Array[FixedArray[UInt64]]]]) -> Unit raise BfvError
+pub fn GaloisKeys::to_residues(Self, Int32) -> Array[Array[Array[FixedArray[UInt64]]]]?
 
 #derive(Eq, @debug.Debug)
 type Plaintext

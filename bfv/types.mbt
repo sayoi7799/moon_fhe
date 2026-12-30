@@ -18,6 +18,13 @@ pub(all) suberror BfvError {
   CiphertextTooLarge(Int32)
   /// Relinearization keys cover ciphertexts of 2 or 3 polynomials only.
   CannotRelinearize(Int32)
+  /// Rotations need ciphertexts of 2 polynomials. Relinearize first.
+  CannotRotate(Int32)
+  /// A rotation must move by less than n/2 slots.
+  InvalidRotation(Int32)
+  /// No key covers this rotation, directly or in steps of powers of two.
+  /// `None` stands for exchanging the rows.
+  MissingGaloisKey(Int32?)
   /// Imported data has the wrong shape, or a residue is not below its prime.
   MalformedResidues
   /// Imported data is no secret key: its coefficients are not all -1, 0 or 1.
@@ -63,6 +70,14 @@ struct RelinKeys {
   id : @params.ParmsId
   /// Switches from s^2 to s.
   key : KeySwitchKey
+}
+
+///|
+/// Public key material for rotating the slots of a batched ciphertext.
+struct GaloisKeys {
+  id : @params.ParmsId
+  /// The key for x -> x^e switches from s(x^e) to s.
+  keys : Map[Int32, KeySwitchKey]
 }
 
 ///|

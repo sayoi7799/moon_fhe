@@ -172,6 +172,16 @@ pub fn RnsBase::inverse(self : RnsBase, a : RnsPoly) -> RnsPoly {
 }
 
 ///|
+/// Replace x with x^exponent in coefficient form; see `@ntt.Ring::substitute`.
+pub fn RnsBase::substitute(
+  self : RnsBase,
+  a : RnsPoly,
+  exponent : Int32,
+) -> RnsPoly {
+  self.map(a, (ring, x) => ring.substitute(x, exponent))
+}
+
+///|
 /// Embed a polynomial with small signed coefficients.
 pub fn RnsBase::from_signed(
   self : RnsBase,

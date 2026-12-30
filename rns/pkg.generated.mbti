@@ -35,6 +35,7 @@ pub fn RnsBase::product(Self) -> @bigint.BigInt
 pub fn RnsBase::ring(Self, Int32) -> @ntt.Ring
 pub fn RnsBase::size(Self) -> Int32
 pub fn RnsBase::sub(Self, RnsPoly, RnsPoly) -> RnsPoly
+pub fn RnsBase::substitute(Self, RnsPoly, Int32) -> RnsPoly
 
 type RnsPoly
 pub fn RnsPoly::from_limbs(Array[@ntt.Poly]) -> Self

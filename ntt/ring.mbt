@@ -299,3 +299,23 @@ pub fn Ring::from_signed(
     values.map(v => if v < 0 { q - (-v).to_uint64() } else { v.to_uint64() }),
   )
 }
+
+///|
+/// Replace x with x^exponent in a polynomial in coefficient form. The exponent
+/// must be odd and between 1 and 2n - 1.
+pub fn Ring::substitute(self : Ring, a : Poly, exponent : Int32) -> Poly {
+  let n = self.degree
+  let negated = self.neg(a).data
+  let data = a.data.copy()
+  // The term a_i * x^i moves to x^(i * exponent), and x^n = -1.
+  let mut target = 0
+  for i = 0; i < n; i = i + 1 {
+    if target < n {
+      data[target] = a.data[i]
+    } else {
+      data[target - n] = negated[i]
+    }
+    target = (target + exponent) & (2 * n - 1)
+  }
+  { data, }
+}

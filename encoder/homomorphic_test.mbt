@@ -4,6 +4,9 @@ priv struct Fixture {
   encoder : @encoder.BatchEncoder
   secret_key : @bfv.SecretKey
   relin_keys : @bfv.RelinKeys
+  galois_keys : @bfv.GaloisKeys
+  /// Rotations that random sequences may use.
+  steps : Array[Int32]
   public_key : @bfv.PublicKey
   source : @sample.RandomSource
   rng : @splitmix.RandomState
@@ -14,12 +17,25 @@ fn Fixture::new(params : @params.Params, seed : UInt64) -> Fixture raise {
   let context = @params.Context::new(params)
   let source = @sample.RandomSource::insecure_seeded_for_testing(seed)
   let secret_key = @bfv.SecretKey::generate(context, source)
+  // Small degrees get the default keys and use every rotation.
+  let row = params.degree() / 2
+  let (galois_keys, steps) = if row <= 32 {
+    (
+      @bfv.GaloisKeys::generate(context, secret_key, source),
+      Array::makei(2 * row - 1, i => i - row + 1),
+    )
+  } else {
+    let steps = [1, -1]
+    (@bfv.GaloisKeys::generate(context, secret_key, source, steps~), steps)
+  }
   {
     context,
     encoder: @encoder.BatchEncoder::new(context),
     secret_key,
     relin_keys: @bfv.RelinKeys::generate(context, secret_key, source),
     public_key: @bfv.PublicKey::generate(context, secret_key, source),
+    galois_keys,
+    steps,
     source,
     rng: @splitmix.RandomState(seed~),
   }
@@ -57,6 +73,22 @@ fn Fixture::decrypt(
 }
 
 ///|
+/// Rotate both halves to the left.
+fn rotate(values : Array[UInt64], steps : Int32) -> Array[UInt64] {
+  let row = values.length() / 2
+  Array::makei(2 * row, i => {
+    values[i / row * row + (i % row + steps + row) % row]
+  })
+}
+
+///|
+/// Exchange the halves.
+fn exchange(values : Array[UInt64]) -> Array[UInt64] {
+  let row = values.length() / 2
+  Array::makei(2 * row, i => values[(i + row) % (2 * row)])
+}
+
+///|
 /// Apply random operations to an encrypted register and, slot by slot, to the
 /// same values in the clear. At most `depth` of them multiply two ciphertexts.
 fn Fixture::run_sequence(
@@ -74,7 +106,7 @@ fn Fixture::run_sequence(
     let operand = self.values()
     let zip = f => clear.mapi((i, x) => f(x, operand[i]))
     let plain = self.encoder.encode(operand)
-    match self.rng.next_uint64() % 9 {
+    match self.rng.next_uint64() % 11 {
       0 => {
         encrypted = @bfv.add(context, encrypted, self.encrypt(operand))
         clear = zip((x, y) => (x + y) % t)
@@ -110,6 +142,19 @@ fn Fixture::run_sequence(
           encrypted = @bfv.relinearize(context, encrypted, self.relin_keys)
           assert_eq(encrypted.size(), 2)
         }
+      8 =>
+        if encrypted.size() == 2 {
+          let choice = self.rng.next_uint64() % self.steps.length().to_uint64()
+          let steps = self.steps[choice.to_int()]
+          let keys = self.galois_keys
+          encrypted = @bfv.rotate_rows(context, encrypted, steps, keys)
+          clear = rotate(clear, steps)
+        }
+      9 =>
+        if encrypted.size() == 2 {
+          encrypted = @bfv.rotate_columns(context, encrypted, self.galois_keys)
+          clear = exchange(clear)
+        }
       _ =>
         if plain_multiplications < 2 {
           plain_multiplications = plain_multiplications + 1
@@ -129,7 +174,7 @@ test "2000 random operation sequences agree with plain arithmetic" {
     let params = @params.Params::insecure_for_testing(64, primes, t)
     let fixture = Fixture::new(params, t)
     for _ in 0..<500 {
-      fixture.run_sequence(8, 2)
+      fixture.run_sequence(10, 2)
     }
   }
 }

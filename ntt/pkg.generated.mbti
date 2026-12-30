@@ -44,6 +44,7 @@ pub fn Ring::new(Int32, UInt64) -> Self raise RingError
 pub fn Ring::pointwise(Self, Poly, Poly) -> Poly
 pub fn Ring::scale(Self, Poly, UInt64) -> Poly
 pub fn Ring::sub(Self, Poly, Poly) -> Poly
+pub fn Ring::substitute(Self, Poly, Int32) -> Poly
 
 // Type aliases
 
