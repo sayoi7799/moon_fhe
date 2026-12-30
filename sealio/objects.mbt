@@ -300,3 +300,64 @@ pub fn load_relin_keys(
     e => raise Contents(e)
   }
 }
+
+///|
+/// `GaloisKeys::save`.
+pub fn save_galois_keys(
+  context : @params.Context,
+  galois_keys : @bfv.GaloisKeys,
+) -> Bytes {
+  let degree = context.params().degree()
+  write_file(writer => {
+    writer.id(context.key_id())
+    // There is a place for every odd exponent below 2n, most of them empty.
+    writer.word(degree.to_uint64(), 8)
+    for i in 0..<degree {
+      match galois_keys.to_residues(2 * i + 1) {
+        None => writer.word(0, 8)
+        Some(parts) => {
+          writer.word(parts.length().to_uint64(), 8)
+          for part in parts {
+            writer.object(() => {
+              write_polys(writer, context.key_id(), true, part)
+            })
+          }
+        }
+      }
+    }
+  })
+}
+
+///|
+/// `GaloisKeys::load`.
+pub fn load_galois_keys(
+  context : @params.Context,
+  data : Bytes,
+) -> @bfv.GaloisKeys raise SealError {
+  let degree = context.params().degree()
+  let count = context.data_base().size()
+  let galois_keys = @bfv.GaloisKeys::empty(context)
+  read_file(data, reader => {
+    reader.expect_id(context.key_id())
+    reader.expect("number of keys", 8, degree.to_uint64())
+    for i in 0..<degree {
+      let offset = reader.position
+      let size = reader.word(8)
+      if size == 0 {
+        continue
+      }
+      // The first place belongs to x -> x, which needs no key.
+      if size != count.to_uint64() || i == 0 {
+        raise InvalidField(name="key size", offset~, value=size)
+      }
+      let parts = []
+      for _ in 0..<count {
+        parts.push(reader.object(() => read_key_pair(reader, context)))
+      }
+      galois_keys.insert_residues(context, 2 * i + 1, parts) catch {
+        e => raise Contents(e)
+      }
+    }
+  })
+  galois_keys
+}

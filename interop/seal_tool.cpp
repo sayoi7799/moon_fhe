@@ -291,6 +291,10 @@ static void make(const std::string &dir, std::size_t degree)
     RelinKeys relin_keys;
     keygen.create_public_key(public_key);
     keygen.create_relin_keys(relin_keys);
+    // Step 0 stands for exchanging the rows. Rotating by 3 has no key of its own
+    // and must be split into -1 and 4.
+    GaloisKeys galois_keys;
+    keygen.create_galois_keys(std::vector<int>{ 1, -1, 4, -2, 0 }, galois_keys);
     Encryptor encryptor(s.context, public_key);
     Plaintext plain;
     Ciphertext a, b, product;
@@ -304,6 +308,7 @@ static void make(const std::string &dir, std::size_t degree)
     s.save("secret_key", keygen.secret_key());
     s.save("public_key", public_key);
     s.save("relin_keys", relin_keys);
+    s.save("galois_keys", galois_keys);
     s.save("a", a);
     s.save("b", b);
     s.save("plain", plain);
@@ -322,6 +327,7 @@ static std::vector<Result> deterministic(const Session &s)
     Ciphertext a = s.load<Ciphertext>("a"), b = s.load<Ciphertext>("b"), product = s.load<Ciphertext>("product");
     Plaintext plain = s.load<Plaintext>("plain");
     RelinKeys relin_keys = s.load<RelinKeys>("relin_keys");
+    GaloisKeys galois_keys = s.load<GaloisKeys>("galois_keys");
     Slots x = s.values("a"), y = s.values("b"), p = s.values("plain");
     std::uint64_t t = s.t;
     std::vector<Result> results;
@@ -338,6 +344,16 @@ static std::vector<Result> deterministic(const Session &s)
     s.evaluator.add(a, product, add("mixed_sum", s.slots([&](std::size_t i) { return x[i] + x[i] * y[i]; })));
     s.evaluator.relinearize(
         product, relin_keys, add("relinearized", s.slots([&](std::size_t i) { return x[i] * y[i]; })));
+    std::size_t row = x.size() / 2;
+    for (int steps : { 1, -2, 3 })
+    {
+        s.evaluator.rotate_rows(
+            a, steps, galois_keys, add("rotated_" + std::to_string(steps), s.slots([&](std::size_t i) {
+                return x[i / row * row + (i % row + row + static_cast<std::size_t>(steps)) % row];
+            })));
+    }
+    s.evaluator.rotate_columns(
+        a, galois_keys, add("columns", s.slots([&](std::size_t i) { return x[(i + row) % (2 * row)]; })));
     return results;
 }
 

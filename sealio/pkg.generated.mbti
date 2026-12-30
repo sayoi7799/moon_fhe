@@ -10,6 +10,8 @@ import {
 // Values
 pub fn load_ciphertext(@params.Context, Bytes) -> @bfv.Ciphertext raise SealError
 
+pub fn load_galois_keys(@params.Context, Bytes) -> @bfv.GaloisKeys raise SealError
+
 pub fn load_params(Bytes) -> @params.Params raise SealError
 
 pub fn load_plaintext(@params.Context, Bytes) -> @bfv.Plaintext raise SealError
@@ -21,6 +23,8 @@ pub fn load_relin_keys(@params.Context, Bytes) -> @bfv.RelinKeys raise SealError
 pub fn load_secret_key(@params.Context, Bytes) -> @bfv.SecretKey raise SealError
 
 pub fn save_ciphertext(@params.Context, @bfv.Ciphertext) -> Bytes
+
+pub fn save_galois_keys(@params.Context, @bfv.GaloisKeys) -> Bytes
 
 pub fn save_params(@params.Params) -> Bytes
 

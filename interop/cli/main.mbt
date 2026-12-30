@@ -80,6 +80,10 @@ fn make(dir : String, degree : Int32) -> Unit raise {
   let secret_key = @bfv.SecretKey::generate(context, s.source)
   let public_key = @bfv.PublicKey::generate(context, secret_key, s.source)
   let relin_keys = @bfv.RelinKeys::generate(context, secret_key, s.source)
+  // Rotating by 3 has no key of its own and must be split into -1 and 4.
+  let galois_keys = @bfv.GaloisKeys::generate(context, secret_key, s.source, steps=[
+    1, -1, 4, -2,
+  ])
   let encrypt = name => {
     let plaintext = s.encoder.encode(s.values(name))
     @bfv.encrypt(context, public_key, plaintext, s.source)
@@ -90,6 +94,7 @@ fn make(dir : String, degree : Int32) -> Unit raise {
   s.write("secret_key", @sealio.save_secret_key(context, secret_key))
   s.write("public_key", @sealio.save_public_key(context, public_key))
   s.write("relin_keys", @sealio.save_relin_keys(context, relin_keys))
+  s.write("galois_keys", @sealio.save_galois_keys(context, galois_keys))
   s.write("a", @sealio.save_ciphertext(context, a))
   s.write("b", @sealio.save_ciphertext(context, b))
   s.write("plain", @sealio.save_plaintext(s.encoder.encode(s.values("plain"))))
@@ -110,6 +115,14 @@ fn Session::deterministic(
   let product = self.ciphertext("product")
   let plain = @sealio.load_plaintext(context, self.read("plain"))
   let relin_keys = @sealio.load_relin_keys(context, self.read("relin_keys"))
+  let galois_keys = @sealio.load_galois_keys(context, self.read("galois_keys"))
+  let row = self.encoder.slots() / 2
+  let rotated = steps => {
+    let values = self.values("a")
+    Array::makei(2 * row, i => {
+      values[i / row * row + (i % row + steps + row) % row]
+    })
+  }
   let x = self.values("a")
   let y = self.values("b")
   let p = self.values("plain")
@@ -143,6 +156,14 @@ fn Session::deterministic(
       @bfv.relinearize(context, product, relin_keys),
       slots(i => x[i] * y[i] % t),
     ),
+    ("rotated_1", @bfv.rotate_rows(context, a, 1, galois_keys), rotated(1)),
+    ("rotated_-2", @bfv.rotate_rows(context, a, -2, galois_keys), rotated(-2)),
+    ("rotated_3", @bfv.rotate_rows(context, a, 3, galois_keys), rotated(3)),
+    (
+      "columns",
+      @bfv.rotate_columns(context, a, galois_keys),
+      slots(i => x[(i + row) % (2 * row)]),
+    ),
   ]
 }
 
@@ -154,6 +175,7 @@ fn compute(dir : String) -> Unit raise {
   let secret_key = @sealio.load_secret_key(context, s.read("secret_key"))
   let public_key = @sealio.load_public_key(context, s.read("public_key"))
   let relin_keys = @sealio.load_relin_keys(context, s.read("relin_keys"))
+  let galois_keys = @sealio.load_galois_keys(context, s.read("galois_keys"))
   let plain = @sealio.load_plaintext(context, s.read("plain"))
   let a = s.ciphertext("a")
   let b = s.ciphertext("b")
@@ -164,6 +186,7 @@ fn compute(dir : String) -> Unit raise {
       ("secret_key", @sealio.save_secret_key(context, secret_key)),
       ("public_key", @sealio.save_public_key(context, public_key)),
       ("relin_keys", @sealio.save_relin_keys(context, relin_keys)),
+      ("galois_keys", @sealio.save_galois_keys(context, galois_keys)),
       ("plain", @sealio.save_plaintext(plain)),
       ("a", @sealio.save_ciphertext(context, a)),
       ("product", @sealio.save_ciphertext(context, product)),

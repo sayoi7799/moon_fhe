@@ -174,8 +174,22 @@ fn Reader::words(
 }
 
 ///|
+/// A growing byte buffer. Key files reach tens of megabytes, which is too much
+/// for an array with one element object per byte on js.
 priv struct Writer {
-  data : Array[Byte]
+  mut data : FixedArray[Byte]
+  mut length : Int32
+}
+
+///|
+fn Writer::push(self : Writer, byte : Byte) -> Unit {
+  if self.length == self.data.length() {
+    let larger = FixedArray::make(2 * self.length, b'\x00')
+    self.data.blit_to(larger, len=self.length)
+    self.data = larger
+  }
+  self.data[self.length] = byte
+  self.length = self.length + 1
 }
 
 ///|
@@ -184,20 +198,20 @@ fn Writer::word(self : Writer, value : UInt64, width : Int32) -> Unit {
   let high = (value >> 32).to_uint()
   for i = 0; i < width; i = i + 1 {
     let half = if i < 4 { low >> (8 * i) } else { high >> (8 * (i - 4)) }
-    self.data.push((half & 0xff).to_byte())
+    self.push((half & 0xff).to_byte())
   }
 }
 
 ///|
 fn Writer::id(self : Writer, id : @params.ParmsId) -> Unit {
   for byte in id.to_bytes() {
-    self.data.push(byte)
+    self.push(byte)
   }
 }
 
 ///|
 fn Writer::object(self : Writer, body : () -> Unit) -> Unit {
-  let start = self.data.length()
+  let start = self.length
   self.word(magic, 2)
   self.word(HEADER_SIZE.to_uint64(), 1)
   // Format version 4.0, no compression, reserved.
@@ -205,7 +219,7 @@ fn Writer::object(self : Writer, body : () -> Unit) -> Unit {
   self.word(0, 4)
   self.word(0, 8)
   body()
-  let size = self.data.length() - start
+  let size = self.length - start
   for i in 0..<4 {
     self.data[start + 8 + i] = ((size >> (8 * i)) & 0xff).to_byte()
   }
@@ -213,7 +227,7 @@ fn Writer::object(self : Writer, body : () -> Unit) -> Unit {
 
 ///|
 fn write_file(body : (Writer) -> Unit) -> Bytes {
-  let writer = { data: [], }
+  let writer = { data: FixedArray::make(256, b'\x00'), length: 0, }
   writer.object(() => body(writer))
-  Bytes::from_array(writer.data)
+  Bytes::from_array(writer.data[:writer.length])
 }

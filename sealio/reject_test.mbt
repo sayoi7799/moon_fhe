@@ -5,6 +5,7 @@ priv struct Files {
   secret_key : Bytes
   public_key : Bytes
   relin_keys : Bytes
+  galois_keys : Bytes
   plaintext : Bytes
   ciphertext : Bytes
 }
@@ -16,6 +17,13 @@ fn Files::new() -> Files raise {
   let secret_key = @bfv.SecretKey::generate(context, source)
   let public_key = @bfv.PublicKey::generate(context, secret_key, source)
   let relin_keys = @bfv.RelinKeys::generate(context, secret_key, source)
+  let galois_keys = @bfv.GaloisKeys::generate(
+    context,
+    secret_key,
+    source,
+    steps=[1],
+    columns=false,
+  )
   let plaintext = @bfv.Plaintext::from_coeffs(context, [1, 2, 3])
   let ciphertext = @bfv.encrypt(context, public_key, plaintext, source)
   {
@@ -24,6 +32,7 @@ fn Files::new() -> Files raise {
     secret_key: @sealio.save_secret_key(context, secret_key),
     public_key: @sealio.save_public_key(context, public_key),
     relin_keys: @sealio.save_relin_keys(context, relin_keys),
+    galois_keys: @sealio.save_galois_keys(context, galois_keys),
     plaintext: @sealio.save_plaintext(plaintext),
     ciphertext: @sealio.save_ciphertext(context, ciphertext),
   }
@@ -51,6 +60,11 @@ fn Files::loaders(
       "relin keys",
       self.relin_keys,
       data => ignore(@sealio.load_relin_keys(c, data)),
+    ),
+    (
+      "galois keys",
+      self.galois_keys,
+      data => ignore(@sealio.load_galois_keys(c, data)),
     ),
     (
       "plaintext",
@@ -123,7 +137,9 @@ test "every byte of the metadata is checked" {
     let end = match name {
       "params" => 112
       "secret key" | "plaintext" => 0x58
-      "relin keys" => 0xa1
+      "relin keys" => 0xb1
+      // The empty first place, then the key for x -> x^3.
+      "galois keys" => 0xb9
       _ => 0x71
     }
     for offset in 0..<end {
