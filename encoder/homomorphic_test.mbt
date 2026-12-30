@@ -3,6 +3,7 @@ priv struct Fixture {
   context : @params.Context
   encoder : @encoder.BatchEncoder
   secret_key : @bfv.SecretKey
+  relin_keys : @bfv.RelinKeys
   public_key : @bfv.PublicKey
   source : @sample.RandomSource
   rng : @splitmix.RandomState
@@ -17,6 +18,7 @@ fn Fixture::new(params : @params.Params, seed : UInt64) -> Fixture raise {
     context,
     encoder: @encoder.BatchEncoder::new(context),
     secret_key,
+    relin_keys: @bfv.RelinKeys::generate(context, secret_key, source),
     public_key: @bfv.PublicKey::generate(context, secret_key, source),
     source,
     rng: @splitmix.RandomState(seed~),
@@ -56,18 +58,23 @@ fn Fixture::decrypt(
 
 ///|
 /// Apply random operations to an encrypted register and, slot by slot, to the
-/// same values in the clear.
-fn Fixture::run_sequence(self : Fixture, length : Int32) -> Unit raise {
+/// same values in the clear. At most `depth` of them multiply two ciphertexts.
+fn Fixture::run_sequence(
+  self : Fixture,
+  length : Int32,
+  depth : Int32,
+) -> Unit raise {
   let context = self.context
   let t = context.params().plain_modulus()
   let mut clear = self.values()
   let mut encrypted = self.encrypt(clear)
   let mut multiplications = 0
+  let mut plain_multiplications = 0
   for _ in 0..<length {
     let operand = self.values()
     let zip = f => clear.mapi((i, x) => f(x, operand[i]))
     let plain = self.encoder.encode(operand)
-    match self.rng.next_uint64() % 7 {
+    match self.rng.next_uint64() % 9 {
       0 => {
         encrypted = @bfv.add(context, encrypted, self.encrypt(operand))
         clear = zip((x, y) => (x + y) % t)
@@ -92,9 +99,20 @@ fn Fixture::run_sequence(self : Fixture, length : Int32) -> Unit raise {
         encrypted = @bfv.sub_plain(context, encrypted, plain)
         clear = zip((x, y) => (x + t - y) % t)
       }
-      _ =>
-        if multiplications < 3 {
+      6 =>
+        if multiplications < depth {
           multiplications = multiplications + 1
+          encrypted = @bfv.multiply(context, encrypted, self.encrypt(operand))
+          clear = zip((x, y) => x * y % t)
+        }
+      7 =>
+        if encrypted.size() <= 3 {
+          encrypted = @bfv.relinearize(context, encrypted, self.relin_keys)
+          assert_eq(encrypted.size(), 2)
+        }
+      _ =>
+        if plain_multiplications < 2 {
+          plain_multiplications = plain_multiplications + 1
           encrypted = @bfv.mul_plain(context, encrypted, plain)
           clear = zip((x, y) => x * y % t)
         }
@@ -106,12 +124,12 @@ fn Fixture::run_sequence(self : Fixture, length : Int32) -> Unit raise {
 ///|
 test "2000 random operation sequences agree with plain arithmetic" {
   // Each t is a prime that is 1 modulo 128, as batching requires.
-  let primes = @modarith.find_primes(128, 45, 3)
+  let primes = @modarith.find_primes(128, 48, 4)
   for t in ([257, 641, 65537, 1032193] : Array[UInt64]) {
     let params = @params.Params::insecure_for_testing(64, primes, t)
     let fixture = Fixture::new(params, t)
     for _ in 0..<500 {
-      fixture.run_sequence(6)
+      fixture.run_sequence(8, 2)
     }
   }
 }
@@ -120,7 +138,7 @@ test "2000 random operation sequences agree with plain arithmetic" {
 test "random sequences agree with default parameters" {
   let large = Fixture::new(@params.Params::seal_default(8192), 60)
   for _ in 0..<3 {
-    large.run_sequence(8)
+    large.run_sequence(8, 1)
   }
 }
 
@@ -171,4 +189,42 @@ test "growing noise ends in an error, never in a wrong result" {
     }
   }
   assert_true(successes >= 1 && exhausted)
+}
+
+///|
+test "multiplication depth and noise match SEAL" {
+  // `seal_tool multiply-noise`, budget after each squaring and relinearization:
+  // 4096: 13..14, then 0. 8192: 113..114, 81..81, 48..49, 14..16, then 0.
+  // Two bits of slack: SEAL's product is approximate, ours is exact.
+  let cases = [
+    (4096, [(13, 14)]),
+    (8192, [(113, 114), (81, 81), (48, 49), (14, 16)]),
+  ]
+  for case in cases {
+    let (degree, levels) = case
+    let f = Fixture::new(@params.Params::seal_default(degree), 63)
+    let t = f.context.params().plain_modulus()
+    let mut clear = f.values()
+    let mut encrypted = f.encrypt(clear)
+    let square = c => {
+      @bfv.relinearize(f.context, @bfv.multiply(f.context, c, c), f.relin_keys)
+    }
+    for level in levels {
+      encrypted = square(encrypted)
+      clear = clear.map(x => x * x % t)
+      let budget = @bfv.noise_budget(f.context, f.secret_key, encrypted)
+      assert_true(budget >= level.0 - 2 && budget <= level.1 + 2)
+      assert_eq(f.decrypt(encrypted), clear)
+    }
+    // One more multiplication is too many, and must be reported.
+    encrypted = square(encrypted)
+    let exhausted = try {
+      ignore(f.decrypt(encrypted))
+      false
+    } catch {
+      @bfv.NoiseBudgetExhausted => true
+      e => raise e
+    }
+    assert_true(exhausted)
+  }
 }

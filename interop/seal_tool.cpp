@@ -150,6 +150,49 @@ static void evaluate_noise()
     }
 }
 
+// Noise budget after repeated squaring with relinearization.
+static void multiply_noise()
+{
+    for (std::size_t degree : { 4096, 8192 })
+    {
+        SEALContext context = default_context(degree);
+        std::uint64_t t = context.key_context_data()->parms().plain_modulus().value();
+        Evaluator evaluator(context);
+        std::vector<int> low(6, 1000), high(6, 0);
+        for (int round = 0; round < 40; round++)
+        {
+            KeyGenerator keygen(context);
+            PublicKey public_key;
+            RelinKeys relin_keys;
+            keygen.create_public_key(public_key);
+            keygen.create_relin_keys(relin_keys);
+            Encryptor encryptor(context, public_key);
+            Decryptor decryptor(context, keygen.secret_key());
+            Plaintext plain(degree);
+            for (std::uint64_t j = 0; j < degree; j++)
+            {
+                plain[j] = (j * j * j + 12345 * j + static_cast<std::uint64_t>(round)) % t;
+            }
+            Ciphertext encrypted;
+            encryptor.encrypt(plain, encrypted);
+            for (std::size_t k = 0; k < low.size(); k++)
+            {
+                evaluator.square_inplace(encrypted);
+                evaluator.relinearize_inplace(encrypted, relin_keys);
+                int budget = decryptor.invariant_noise_budget(encrypted);
+                low[k] = std::min(low[k], budget);
+                high[k] = std::max(high[k], budget);
+            }
+        }
+        std::cout << degree << ":";
+        for (std::size_t k = 0; k < low.size(); k++)
+        {
+            std::cout << " " << low[k] << ".." << high[k];
+        }
+        std::cout << "\n";
+    }
+}
+
 int main(int argc, char **argv)
 {
     std::string command = argc > 1 ? argv[1] : "";
@@ -173,6 +216,11 @@ int main(int argc, char **argv)
         evaluate_noise();
         return 0;
     }
-    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise | batch-vectors | evaluate-noise\n";
+    if (command == "multiply-noise")
+    {
+        multiply_noise();
+        return 0;
+    }
+    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise | batch-vectors | evaluate-noise | multiply-noise\n";
     return 2;
 }
