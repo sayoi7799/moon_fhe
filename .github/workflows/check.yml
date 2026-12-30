@@ -37,3 +37,33 @@ jobs:
         run: |
           moon info
           git diff --exit-code
+
+  seal:
+    name: exchange files with SEAL 4.7.3
+    runs-on: ubuntu-latest
+    env:
+      SEAL_COMMIT: 61cc4c779e4fac2ef13f8d3daab716298d345e2e
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - run: moon update
+      - uses: actions/cache@v4
+        id: seal
+        with:
+          path: |
+            _build/seal
+            _build/seal-build
+          key: seal-${{ runner.os }}-${{ env.SEAL_COMMIT }}
+      - name: Build SEAL
+        if: steps.seal.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v4.7.3 https://github.com/microsoft/SEAL _build/seal
+          test "$(git -C _build/seal rev-parse HEAD)" = "$SEAL_COMMIT"
+          cmake -S _build/seal -B _build/seal-build -DCMAKE_BUILD_TYPE=Release -DSEAL_USE_MSGSL=OFF -DSEAL_USE_ZLIB=OFF -DSEAL_USE_ZSTD=OFF -DSEAL_BUILD_DEPS=OFF
+          cmake --build _build/seal-build --target seal --parallel
+      - name: Build seal_tool
+        run: |
+          cmake -S interop -B _build/interop -DCMAKE_BUILD_TYPE=Release -DSEAL_DIR="$PWD/_build/seal-build/cmake"
+          cmake --build _build/interop
+      - run: bash interop/run.sh _build/interop/seal_tool
