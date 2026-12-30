@@ -1,0 +1,9 @@
+# 第三方来源
+
+## Microsoft SEAL
+
+- 来源：https://github.com/microsoft/SEAL/tree/61cc4c779e4fac2ef13f8d3daab716298d345e2e
+- 版本：v4.7.3
+- 许可证：MIT，全文见 [LICENSES/SEAL-MIT.txt](LICENSES/SEAL-MIT.txt)
+- 参考范围：序列化格式、参数标识的计算方法、默认模数和安全上限表、素数搜索顺序、NTT 单位根的选取和输出顺序、批处理槽位顺序。用 MoonBit 重新实现，没有逐行翻译。
+- 出现位置：仓库和 mooncakes 包中的 MoonBit 实现；`docs/design.md`。没有收录 SEAL 的源文件。
