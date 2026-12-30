@@ -76,3 +76,23 @@ test "insecure or malformed parameters are rejected" {
     assert_eq(rejection(4096, good, t), Some(InvalidPlainModulus(t)))
   }
 }
+
+///|
+test "bad primes are rejected before a context is built" {
+  let error = (degree, second) => {
+    try {
+      ignore(
+        @params.Params::insecure_for_testing(degree, [0xffffee001, second], 257),
+      )
+      None
+    } catch {
+      e => Some(e)
+    }
+  }
+  let long = @modarith.find_primes(8192, 51, 1)[0]
+  // Composite, wrong residue class for the degree, too long.
+  for q in ([8193, 12289, long] : Array[UInt64]) {
+    assert_eq(error(4096, q), Some(@params.ParamsError::InvalidCoeffModulus(q)))
+  }
+  assert_eq(error(0, 12289), Some(UnsupportedDegree(0)))
+}

@@ -46,6 +46,9 @@ fn Params::checked(
   coeff_modulus : Array[UInt64],
   plain_modulus : UInt64,
 ) -> Params raise ParamsError {
+  if degree < 2 {
+    raise UnsupportedDegree(degree)
+  }
   if coeff_modulus.length() < 2 {
     raise TooFewPrimes(coeff_modulus.length())
   }
@@ -53,7 +56,10 @@ fn Params::checked(
     if plain_modulus >= q {
       raise InvalidPlainModulus(plain_modulus)
     }
-    if coeff_modulus[:i].contains(q) {
+    let supported = q >> @ntt.MAX_NTT_MODULUS_BITS == 0 &&
+      q % (2UL * degree.to_uint64()) == 1 &&
+      (@modarith.is_prime(q) catch { _ => false })
+    if !supported || coeff_modulus[:i].contains(q) {
       raise InvalidCoeffModulus(q)
     }
   }
