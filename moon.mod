@@ -8,7 +8,13 @@ repository = ""
 
 license = "Apache-2.0"
 
-keywords = [ "homomorphic-encryption", "bfv", "cryptography", "lattice", "seal" ]
+keywords = [
+  "homomorphic-encryption",
+  "bfv",
+  "cryptography",
+  "lattice",
+  "seal",
+]
 
 preferred_target = "native"
 
