@@ -1,0 +1,46 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/params"
+
+import {
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/rns",
+}
+
+// Values
+pub fn max_modulus_bits(Int32) -> Int32 raise ParamsError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ParamsError {
+  UnsupportedDegree(Int32)
+  TooFewPrimes(Int32)
+  Insecure(degree~ : Int32, bits~ : Int32, max_bits~ : Int32)
+  InvalidCoeffModulus(UInt64)
+  InvalidPlainModulus(UInt64)
+}
+
+// Types and methods
+type Context
+pub fn Context::data_base(Self) -> @rns.RnsBase
+pub fn Context::data_id(Self) -> ParmsId
+pub fn Context::key_base(Self) -> @rns.RnsBase
+pub fn Context::key_id(Self) -> ParmsId
+pub fn Context::new(Params) -> Self raise ParamsError
+pub fn Context::params(Self) -> Params
+
+#derive(Eq, @debug.Debug)
+type Params
+pub fn Params::coeff_modulus(Self) -> Array[UInt64]
+pub fn Params::degree(Self) -> Int32
+pub fn Params::insecure_for_testing(Int32, Array[UInt64], UInt64) -> Self raise ParamsError
+pub fn Params::new(Int32, Array[UInt64], UInt64) -> Self raise ParamsError
+pub fn Params::plain_modulus(Self) -> UInt64
+pub fn Params::seal_default(Int32, plain_modulus? : UInt64) -> Self raise ParamsError
+
+#derive(Eq, @debug.Debug)
+type ParmsId
+pub fn ParmsId::to_bytes(Self) -> Bytes
+
+// Type aliases
+
+// Traits
