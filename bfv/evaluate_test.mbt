@@ -94,6 +94,8 @@ test "operations reject foreign ciphertexts and plaintexts" {
   let message = @bfv.Plaintext::from_coeffs(context, [7])
   let a = keys.encrypt(message)
   let foreign = other.encrypt(message)
+  let relin_keys = make_relin_keys(context, keys)
+  let foreign_relin_keys = make_relin_keys(other.context, other)
   let mismatch : @bfv.BfvError? = Some(ParameterMismatch)
   let cases : Array[() -> Unit raise @bfv.BfvError] = [
     () => ignore(@bfv.add(context, a, foreign)),
@@ -104,6 +106,11 @@ test "operations reject foreign ciphertexts and plaintexts" {
     () => ignore(@bfv.add_plain(context, foreign, message)),
     () => ignore(@bfv.sub_plain(context, foreign, message)),
     () => ignore(@bfv.mul_plain(context, foreign, message)),
+    () => ignore(@bfv.multiply(context, a, foreign)),
+    () => ignore(@bfv.multiply(context, foreign, a)),
+    () => ignore(@bfv.relinearize(context, foreign, relin_keys)),
+    () => ignore(@bfv.relinearize(context, a, foreign_relin_keys)),
+    () => ignore(make_relin_keys(context, other)),
   ]
   for case in cases {
     assert_eq(error_of(case), mismatch)
@@ -119,5 +126,53 @@ test "operations reject foreign ciphertexts and plaintexts" {
   assert_eq(
     error_of(() => ignore(@bfv.mul_plain(context, a, large))),
     out_of_range,
+  )
+}
+
+///|
+fn make_relin_keys(
+  context : @params.Context,
+  keys : Keys,
+) -> @bfv.RelinKeys raise @bfv.BfvError {
+  @bfv.RelinKeys::generate(context, keys.secret_key, keys.source)
+}
+
+///|
+test "ciphertext sizes are tracked and limited" {
+  let keys = Keys::new(2, 73)
+  let context = keys.context
+  let relin_keys = make_relin_keys(context, keys)
+  let one = @bfv.Plaintext::from_coeffs(context, [1])
+  let a = keys.encrypt(one)
+  let square = @bfv.multiply(context, a, a)
+  assert_eq(square.size(), 3)
+  let cube = @bfv.multiply(context, square, a)
+  assert_eq(cube.size(), 4)
+  assert_true(@bfv.decrypt(context, keys.secret_key, cube) == one)
+  assert_eq(
+    error_of(() => ignore(@bfv.relinearize(context, cube, relin_keys))),
+    Some(CannotRelinearize(4)),
+  )
+  // Mixed sizes, both ways round. All of these are 1 +- 1 modulo 2.
+  let sum = @bfv.add(context, a, cube)
+  assert_eq(sum.size(), 4)
+  let left = @bfv.sub(context, square, a)
+  let right = @bfv.sub(context, a, square)
+  for c in [sum, left, right] {
+    let plaintext = @bfv.decrypt(context, keys.secret_key, c)
+    assert_eq(plaintext.coeffs()[0], 0)
+  }
+  // Relinearizing two polynomials changes nothing.
+  let same = @bfv.relinearize(context, a, relin_keys)
+  assert_eq(digest(same, 2), digest(a, 2))
+  // 16 polynomials are the maximum.
+  let mut large = cube
+  for _ in 0..<4 {
+    large = @bfv.multiply(context, large, cube)
+  }
+  assert_eq(large.size(), 16)
+  assert_eq(
+    error_of(() => ignore(@bfv.multiply(context, large, a))),
+    Some(CiphertextTooLarge(17)),
   )
 }

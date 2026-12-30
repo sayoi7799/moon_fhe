@@ -187,6 +187,27 @@ pub fn RnsBase::from_signed(
 }
 
 ///|
+/// Reduce arbitrary integers, which may be negative. Inverse of `compose` up to
+/// multiples of Q.
+pub fn RnsBase::decompose(
+  self : RnsBase,
+  values : FixedArray[@bigint.BigInt],
+) -> RnsPoly raise RnsError {
+  let limbs = []
+  for ring in self.rings {
+    let q = @bigint.BigInt::from_uint64(ring.modulus().value())
+    let residues = values.map(x => {
+      let r = x % q
+      (if r < 0N { r + q } else { r }).to_uint64()
+    })
+    limbs.push(ring.from_residues(residues)) catch {
+      e => raise Ring(e)
+    }
+  }
+  { limbs, }
+}
+
+///|
 /// Coefficients as integers in [0, Q), by the Chinese remainder theorem.
 pub fn RnsBase::compose(
   self : RnsBase,

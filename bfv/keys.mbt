@@ -21,11 +21,20 @@ pub fn PublicKey::generate(
   if secret_key.id != context.key_id() {
     raise ParameterMismatch
   }
-  let base = context.key_base()
+  let (b, a) = encrypt_zero_symmetric(context.key_base(), secret_key, source)
+  { id: context.key_id(), b, a, }
+}
+
+///|
+/// (-(a*s + e), a) for a fresh uniform a and error e, as NTT values.
+fn encrypt_zero_symmetric(
+  base : @rns.RnsBase,
+  secret_key : SecretKey,
+  source : @sample.RandomSource,
+) -> (@rns.RnsPoly, @rns.RnsPoly) raise BfvError {
   let a = uniform_poly(base, source)
   let e = base.forward(embed(base, sample_error(base, source)))
-  let b = base.neg(base.add(base.pointwise(a, secret_key.s), e))
-  { id: context.key_id(), b, a, }
+  (base.neg(base.add(base.pointwise(a, secret_key.s), e)), a)
 }
 
 ///|

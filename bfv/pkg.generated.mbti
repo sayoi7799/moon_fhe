@@ -18,9 +18,13 @@ pub fn encrypt(@params.Context, PublicKey, Plaintext, @sample.RandomSource) -> C
 
 pub fn mul_plain(@params.Context, Ciphertext, Plaintext) -> Ciphertext raise BfvError
 
+pub fn multiply(@params.Context, Ciphertext, Ciphertext) -> Ciphertext raise BfvError
+
 pub fn negate(@params.Context, Ciphertext) -> Ciphertext raise BfvError
 
 pub fn noise_budget(@params.Context, SecretKey, Ciphertext) -> Int32 raise BfvError
+
+pub fn relinearize(@params.Context, Ciphertext, RelinKeys) -> Ciphertext raise BfvError
 
 pub fn sub(@params.Context, Ciphertext, Ciphertext) -> Ciphertext raise BfvError
 
@@ -34,6 +38,8 @@ pub(all) suberror BfvError {
   PlaintextOutOfRange(index~ : Int32, value~ : UInt64)
   NoiseBudgetExhausted
   TransparentResult
+  CiphertextTooLarge(Int32)
+  CannotRelinearize(Int32)
   Random(@sample.RandomError)
 }
 
@@ -49,6 +55,9 @@ pub fn Plaintext::from_coeffs(@params.Context, ArrayView[UInt64]) -> Self raise 
 
 type PublicKey
 pub fn PublicKey::generate(@params.Context, SecretKey, @sample.RandomSource) -> Self raise BfvError
+
+type RelinKeys
+pub fn RelinKeys::generate(@params.Context, SecretKey, @sample.RandomSource) -> Self raise BfvError
 
 type SecretKey
 pub fn SecretKey::generate(@params.Context, @sample.RandomSource) -> Self raise BfvError

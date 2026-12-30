@@ -76,3 +76,32 @@ test "encryption adds an error to both polynomials" {
     errors[0].limb(0).to_residues() != errors[1].limb(0).to_residues(),
   )
 }
+
+///|
+test "each relinearization key hides s^2 behind a fresh error" {
+  let context = test_context()
+  let source = @sample.RandomSource::insecure_seeded_for_testing(53)
+  let base = context.key_base()
+  let key = SecretKey::generate(context, source)
+  let relin_keys = RelinKeys::generate(context, key, source)
+  let parts = relin_keys.key.parts
+  assert_eq(parts.length(), 2)
+  let square = base.pointwise(key.s, key.s)
+  let special = base.ring(2).modulus().value()
+  for j, part in parts {
+    // b + a*s is P * s^2 modulo prime j, and zero modulo the others, minus e.
+    let sum = base.add(part.0, base.pointwise(part.1, key.s))
+    let limbs = Array::makei(3, i => {
+      let ring = base.ring(i)
+      if i == j {
+        ring.sub(sum.limb(i), ring.scale(square.limb(i), special))
+      } else {
+        sum.limb(i)
+      }
+    })
+    assert_error_distribution(
+      base,
+      base.inverse(@rns.RnsPoly::from_limbs(limbs)),
+    )
+  }
+}

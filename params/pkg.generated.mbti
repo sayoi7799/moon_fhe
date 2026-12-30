@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub const MAX_CIPHERTEXT_SIZE : Int32 = 16
+
 pub fn batching_plain_modulus(Int32, Int32) -> UInt64 raise ParamsError
 
 pub fn max_modulus_bits(Int32) -> Int32 raise ParamsError
@@ -30,6 +32,7 @@ pub fn Context::key_base(Self) -> @rns.RnsBase
 pub fn Context::key_id(Self) -> ParmsId
 pub fn Context::new(Params) -> Self raise ParamsError
 pub fn Context::params(Self) -> Params
+pub fn Context::product_base(Self) -> @rns.RnsBase raise ParamsError
 
 #derive(Eq, @debug.Debug)
 type Params

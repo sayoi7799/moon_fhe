@@ -208,4 +208,15 @@ test "a fixed seed gives the same ciphertext on every backend" {
     digest(encrypted, 2),
     content="8ab0e0caae50b4d85325945a289502509936df5a36be7a1e7d2ec82b2d581195",
   )
+  let relin_keys = @bfv.RelinKeys::generate(context, secret_key, source)
+  let square = @bfv.multiply(context, encrypted, encrypted)
+  inspect(
+    digest(square, 2),
+    content="182a8845199ad44abcc7a13e4dde1fc27185de5643711e3243b7b3e298ffd109",
+  )
+  let relinearized = @bfv.relinearize(context, square, relin_keys)
+  inspect(
+    digest(relinearized, 2),
+    content="0fb6be76d870cdecbc9d75e757ef1d7cf5a39a065d12badf689ac41354ec99da",
+  )
 }

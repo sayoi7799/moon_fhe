@@ -21,6 +21,7 @@ pub(all) suberror RnsError {
 type RnsBase
 pub fn RnsBase::add(Self, RnsPoly, RnsPoly) -> RnsPoly
 pub fn RnsBase::compose(Self, RnsPoly) -> FixedArray[@bigint.BigInt]
+pub fn RnsBase::decompose(Self, FixedArray[@bigint.BigInt]) -> RnsPoly raise RnsError
 pub fn RnsBase::degree(Self) -> Int32
 pub fn RnsBase::divide_round_last(Self, RnsPoly) -> RnsPoly raise RnsError
 pub fn RnsBase::drop_last(Self) -> Self raise RnsError

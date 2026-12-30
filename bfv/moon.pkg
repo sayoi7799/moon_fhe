@@ -1,4 +1,5 @@
 import {
+  "sayoi7799/moon_fhe/ntt",
   "sayoi7799/moon_fhe/params",
   "sayoi7799/moon_fhe/rns",
   "sayoi7799/moon_fhe/sample",
@@ -10,3 +11,8 @@ import {
   "moonbitlang/core/crypto/sha256",
   "moonbitlang/core/quickcheck/splitmix",
 } for "test"
+
+import {
+  "sayoi7799/moon_fhe/modarith",
+  "moonbitlang/core/quickcheck/splitmix",
+} for "wbtest"

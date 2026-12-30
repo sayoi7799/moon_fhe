@@ -14,6 +14,10 @@ pub(all) suberror BfvError {
   /// but the first is zero. This happens when multiplying by zero or
   /// subtracting a ciphertext from itself.
   TransparentResult
+  /// The product would have more than 16 polynomials. Relinearize first.
+  CiphertextTooLarge(Int32)
+  /// Relinearization keys cover ciphertexts of 2 or 3 polynomials only.
+  CannotRelinearize(Int32)
   /// The random source failed.
   Random(@sample.RandomError)
 }
@@ -39,6 +43,22 @@ struct PublicKey {
 struct Plaintext {
   /// One entry for each power of x, up to the degree.
   coeffs : FixedArray[UInt64]
+}
+
+///|
+/// Lets anyone turn d * s', for one fixed secret s', into an encryption under s.
+/// Entry j encrypts P * s' modulo the j-th ciphertext prime and zero modulo the
+/// others, where P is the last prime. Everything is stored as NTT values.
+priv struct KeySwitchKey {
+  parts : Array[(@rns.RnsPoly, @rns.RnsPoly)]
+}
+
+///|
+/// Public key material that brings a product back to two polynomials.
+struct RelinKeys {
+  id : @params.ParmsId
+  /// Switches from s^2 to s.
+  key : KeySwitchKey
 }
 
 ///|
