@@ -1,0 +1,41 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/modarith"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const MAX_MODULUS_BITS : Int32 = 61
+
+pub fn find_primes(UInt64, Int32, Int32) -> Array[UInt64] raise ModError
+
+pub fn is_prime(UInt64) -> Bool raise ModError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ModError {
+  InvalidModulus(UInt64)
+  NotInvertible(value~ : UInt64, modulus~ : UInt64)
+  NoRootOfUnity(order~ : UInt64, modulus~ : UInt64)
+  PrimeSearchFailed(factor~ : UInt64, bits~ : Int32, count~ : Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+type Modulus
+pub fn Modulus::add(Self, UInt64, UInt64) -> UInt64
+pub fn Modulus::bit_count(Self) -> Int32
+pub fn Modulus::inv(Self, UInt64) -> UInt64 raise ModError
+pub fn Modulus::minimal_root(Self, UInt64) -> UInt64 raise ModError
+pub fn Modulus::mul(Self, UInt64, UInt64) -> UInt64
+pub fn Modulus::neg(Self, UInt64) -> UInt64
+pub fn Modulus::new(UInt64) -> Self raise ModError
+pub fn Modulus::pow(Self, UInt64, UInt64) -> UInt64
+pub fn Modulus::reduce(Self, UInt64) -> UInt64
+pub fn Modulus::sub(Self, UInt64, UInt64) -> UInt64
+pub fn Modulus::value(Self) -> UInt64
+
+// Type aliases
+
+// Traits
