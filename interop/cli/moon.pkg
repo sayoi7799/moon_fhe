@@ -1,0 +1,11 @@
+import {
+  "sayoi7799/moon_fhe/bfv",
+  "sayoi7799/moon_fhe/encoder",
+  "sayoi7799/moon_fhe/params",
+  "sayoi7799/moon_fhe/sample",
+  "sayoi7799/moon_fhe/sealio",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")

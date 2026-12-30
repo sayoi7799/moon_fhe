@@ -3,7 +3,10 @@
 #include "seal/util/ntt.h"
 #include "seal/util/uintarithsmallmod.h"
 #include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -193,6 +196,206 @@ static void multiply_noise()
     }
 }
 
+// The three commands below mirror interop/cli/main.mbt.
+
+using Slots = std::vector<std::uint64_t>;
+
+struct Session
+{
+    std::string dir;
+    SEALContext context;
+    BatchEncoder encoder;
+    Evaluator evaluator;
+    std::uint64_t t;
+
+    Session(const std::string &directory, const EncryptionParameters &parms)
+        : dir(directory), context(parms), encoder(context), evaluator(context), t(parms.plain_modulus().value())
+    {}
+
+    std::string path(const std::string &name) const
+    {
+        return dir + "/" + name + ".bin";
+    }
+
+    template <typename T>
+    void save(const std::string &name, const T &object) const
+    {
+        std::ofstream file(path(name), std::ios::binary);
+        file.exceptions(std::ios::failbit | std::ios::badbit);
+        object.save(file, compr_mode_type::none);
+    }
+
+    template <typename T>
+    T load(const std::string &name) const
+    {
+        std::ifstream file(path(name), std::ios::binary);
+        T object;
+        object.load(context, file);
+        return object;
+    }
+
+    Slots values(const std::string &name) const
+    {
+        Slots result(encoder.slot_count());
+        for (std::uint64_t i = 0; i < result.size(); i++)
+        {
+            result[i] = (name == "a" ? i * i + 3 * i + 1 : name == "b" ? 7 * i + 2 : 5 * i + 3) % t;
+        }
+        return result;
+    }
+
+    template <typename F>
+    Slots slots(F f) const
+    {
+        Slots result(encoder.slot_count());
+        for (std::size_t i = 0; i < result.size(); i++)
+        {
+            result[i] = f(i) % t;
+        }
+        return result;
+    }
+
+    void check(const std::string &name, const Ciphertext &encrypted, const Slots &expected) const
+    {
+        Decryptor decryptor(context, load<SecretKey>("secret_key"));
+        if (decryptor.invariant_noise_budget(encrypted) == 0)
+        {
+            throw std::runtime_error(name + ": no noise budget left");
+        }
+        Plaintext plain;
+        decryptor.decrypt(encrypted, plain);
+        Slots actual;
+        encoder.decode(plain, actual);
+        if (actual != expected)
+        {
+            throw std::runtime_error(name + ": wrong decryption");
+        }
+    }
+};
+
+static EncryptionParameters load_parms(const std::string &dir)
+{
+    std::ifstream file(dir + "/params.bin", std::ios::binary);
+    EncryptionParameters parms;
+    parms.load(file);
+    return parms;
+}
+
+static void make(const std::string &dir, std::size_t degree)
+{
+    SEALContext defaults = default_context(degree);
+    EncryptionParameters parms = defaults.key_context_data()->parms();
+    Session s(dir, parms);
+    KeyGenerator keygen(s.context);
+    PublicKey public_key;
+    RelinKeys relin_keys;
+    keygen.create_public_key(public_key);
+    keygen.create_relin_keys(relin_keys);
+    Encryptor encryptor(s.context, public_key);
+    Plaintext plain;
+    Ciphertext a, b, product;
+    s.encoder.encode(s.values("a"), plain);
+    encryptor.encrypt(plain, a);
+    s.encoder.encode(s.values("b"), plain);
+    encryptor.encrypt(plain, b);
+    s.encoder.encode(s.values("plain"), plain);
+    s.evaluator.multiply(a, b, product);
+    s.save("params", parms);
+    s.save("secret_key", keygen.secret_key());
+    s.save("public_key", public_key);
+    s.save("relin_keys", relin_keys);
+    s.save("a", a);
+    s.save("b", b);
+    s.save("plain", plain);
+    s.save("product", product);
+}
+
+struct Result
+{
+    std::string name;
+    Ciphertext encrypted;
+    Slots expected;
+};
+
+static std::vector<Result> deterministic(const Session &s)
+{
+    Ciphertext a = s.load<Ciphertext>("a"), b = s.load<Ciphertext>("b"), product = s.load<Ciphertext>("product");
+    Plaintext plain = s.load<Plaintext>("plain");
+    RelinKeys relin_keys = s.load<RelinKeys>("relin_keys");
+    Slots x = s.values("a"), y = s.values("b"), p = s.values("plain");
+    std::uint64_t t = s.t;
+    std::vector<Result> results;
+    auto add = [&](const std::string &name, const Slots &expected) -> Ciphertext & {
+        results.push_back({ name, Ciphertext(), expected });
+        return results.back().encrypted;
+    };
+    s.evaluator.add(a, b, add("sum", s.slots([&](std::size_t i) { return x[i] + y[i]; })));
+    s.evaluator.sub(a, b, add("difference", s.slots([&](std::size_t i) { return x[i] + t - y[i]; })));
+    s.evaluator.negate(a, add("negated", s.slots([&](std::size_t i) { return t - x[i]; })));
+    s.evaluator.add_plain(a, plain, add("add_plain", s.slots([&](std::size_t i) { return x[i] + p[i]; })));
+    s.evaluator.sub_plain(a, plain, add("sub_plain", s.slots([&](std::size_t i) { return x[i] + t - p[i]; })));
+    s.evaluator.multiply_plain(a, plain, add("mul_plain", s.slots([&](std::size_t i) { return x[i] * p[i]; })));
+    s.evaluator.add(a, product, add("mixed_sum", s.slots([&](std::size_t i) { return x[i] + x[i] * y[i]; })));
+    s.evaluator.relinearize(
+        product, relin_keys, add("relinearized", s.slots([&](std::size_t i) { return x[i] * y[i]; })));
+    return results;
+}
+
+static void compute(const std::string &dir)
+{
+    Session s(dir, load_parms(dir));
+    Slots x = s.values("a"), y = s.values("b");
+    Slots xy = s.slots([&](std::size_t i) { return x[i] * y[i]; });
+    Ciphertext a = s.load<Ciphertext>("a"), b = s.load<Ciphertext>("b");
+    s.check("a", a, x);
+    s.check("b", b, y);
+    s.check("product", s.load<Ciphertext>("product"), xy);
+    Plaintext plain = s.load<Plaintext>("plain");
+    Slots decoded;
+    s.encoder.decode(plain, decoded);
+    if (decoded != s.values("plain"))
+    {
+        throw std::runtime_error("plain: wrong decoding");
+    }
+    for (const Result &result : deterministic(s))
+    {
+        s.save("out_" + result.name, result.encrypted);
+    }
+    Encryptor encryptor(s.context, s.load<PublicKey>("public_key"));
+    Ciphertext encrypted, product, reduced;
+    encryptor.encrypt(plain, encrypted);
+    s.evaluator.multiply(a, b, product);
+    s.evaluator.relinearize(product, s.load<RelinKeys>("relin_keys"), reduced);
+    s.save("out_encrypted", encrypted);
+    s.save("out_product", product);
+    s.save("out_reduced", reduced);
+}
+
+static void verify(const std::string &dir)
+{
+    Session s(dir, load_parms(dir));
+    int identical = 0;
+    for (const Result &result : deterministic(s))
+    {
+        s.check(result.name, s.load<Ciphertext>("out_" + result.name), result.expected);
+        std::ifstream file(s.path("out_" + result.name), std::ios::binary);
+        std::ostringstream theirs, ours;
+        theirs << file.rdbuf();
+        result.encrypted.save(ours, compr_mode_type::none);
+        if (theirs.str() != ours.str())
+        {
+            throw std::runtime_error(result.name + ": bytes differ");
+        }
+        identical++;
+    }
+    Slots x = s.values("a"), y = s.values("b");
+    Slots xy = s.slots([&](std::size_t i) { return x[i] * y[i]; });
+    s.check("encrypted", s.load<Ciphertext>("out_encrypted"), s.values("plain"));
+    s.check("product", s.load<Ciphertext>("out_product"), xy);
+    s.check("reduced", s.load<Ciphertext>("out_reduced"), xy);
+    std::cout << "SEAL: " << identical + 3 << " results decrypted, " << identical << " byte-identical\n";
+}
+
 int main(int argc, char **argv)
 {
     std::string command = argc > 1 ? argv[1] : "";
@@ -221,6 +424,30 @@ int main(int argc, char **argv)
         multiply_noise();
         return 0;
     }
-    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise | batch-vectors | evaluate-noise | multiply-noise\n";
+    try
+    {
+        if (command == "make" && argc == 4)
+        {
+            make(argv[2], std::stoul(argv[3]));
+            return 0;
+        }
+        if (command == "compute" && argc == 3)
+        {
+            compute(argv[2]);
+            return 0;
+        }
+        if (command == "verify" && argc == 3)
+        {
+            verify(argv[2]);
+            return 0;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "error: " << e.what() << "\n";
+        return 1;
+    }
+    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise | batch-vectors | evaluate-noise | multiply-noise |\n"
+                 "       make DIR 4096|8192 | compute DIR | verify DIR\n";
     return 2;
 }

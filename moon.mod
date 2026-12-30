@@ -19,3 +19,7 @@ keywords = [
 preferred_target = "native"
 
 description = "BFV homomorphic encryption in pure MoonBit, designed to interoperate with Microsoft SEAL"
+
+import {
+  "moonbitlang/x@0.5.10",
+}

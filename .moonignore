@@ -1,0 +1,11 @@
+# Files kept out of the mooncakes package. This replaces .gitignore, so its
+# rules are repeated here.
+.DS_Store
+_build/
+target/
+.mooncakes/
+.moonagent/
+*.exe
+*.obj
+.github/
+interop/
