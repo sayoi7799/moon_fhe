@@ -222,3 +222,68 @@ pub fn Ring::scale(self : Ring, a : Poly, scalar : UInt64) -> Poly {
 pub fn Ring::mul(self : Ring, a : Poly, b : Poly) -> Poly {
   self.inverse(self.pointwise(self.forward(a), self.forward(b)))
 }
+
+///|
+/// Add a scalar, which is reduced first, to every entry.
+#cfg(target="native")
+pub fn Ring::add_scalar(self : Ring, a : Poly, scalar : UInt64) -> Poly {
+  let m = self.modulus
+  let c = m.reduce(scalar)
+  { data: a.data.map(x => m.add(x, c)), }
+}
+
+///|
+#cfg(not(target="native"))
+pub fn Ring::add_scalar(self : Ring, a : Poly, scalar : UInt64) -> Poly {
+  let q = self.engine.modulus.q
+  let c = self.modulus.reduce(scalar).to_double()
+  {
+    data: a.data.map(x => {
+      let s = x + c
+      if s >= q {
+        s - q
+      } else {
+        s
+      }
+    }),
+  }
+}
+
+///|
+/// Reduce the entries of a polynomial from another ring modulo this prime.
+#cfg(target="native")
+pub fn Ring::convert(self : Ring, a : Poly) -> Poly {
+  let m = self.modulus
+  { data: a.data.map(x => m.reduce(x)), }
+}
+
+///|
+#cfg(not(target="native"))
+pub fn Ring::convert(self : Ring, a : Poly) -> Poly {
+  let m = self.engine.modulus
+  // k may be off by one, so correct on both sides.
+  {
+    data: a.data.map(x => {
+      let r = x - (x * m.q_inv).floor() * m.q
+      if r < 0.0 {
+        r + m.q
+      } else if r >= m.q {
+        r - m.q
+      } else {
+        r
+      }
+    }),
+  }
+}
+
+///|
+/// Residues of signed integers whose magnitude is below the modulus.
+pub fn Ring::from_signed(
+  self : Ring,
+  values : FixedArray[Int32],
+) -> Poly raise RingError {
+  let q = self.modulus.value()
+  self.from_residues(
+    values.map(v => if v < 0 { q - (-v).to_uint64() } else { v.to_uint64() }),
+  )
+}

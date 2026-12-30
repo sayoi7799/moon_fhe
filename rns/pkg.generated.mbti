@@ -1,0 +1,46 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/rns"
+
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/ntt",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror RnsError {
+  EmptyBase
+  DuplicatePrime(UInt64)
+  Ring(@ntt.RingError)
+}
+
+// Types and methods
+type RnsBase
+pub fn RnsBase::add(Self, RnsPoly, RnsPoly) -> RnsPoly
+pub fn RnsBase::compose(Self, RnsPoly) -> FixedArray[@bigint.BigInt]
+pub fn RnsBase::degree(Self) -> Int32
+pub fn RnsBase::divide_round_last(Self, RnsPoly) -> RnsPoly raise RnsError
+pub fn RnsBase::drop_last(Self) -> Self raise RnsError
+pub fn RnsBase::forward(Self, RnsPoly) -> RnsPoly
+pub fn RnsBase::from_signed(Self, FixedArray[Int32]) -> RnsPoly raise RnsError
+pub fn RnsBase::inverse(Self, RnsPoly) -> RnsPoly
+pub fn RnsBase::neg(Self, RnsPoly) -> RnsPoly
+pub fn RnsBase::new(Int32, Array[UInt64]) -> Self raise RnsError
+pub fn RnsBase::pointwise(Self, RnsPoly, RnsPoly) -> RnsPoly
+pub fn RnsBase::product(Self) -> @bigint.BigInt
+pub fn RnsBase::ring(Self, Int32) -> @ntt.Ring
+pub fn RnsBase::size(Self) -> Int32
+pub fn RnsBase::sub(Self, RnsPoly, RnsPoly) -> RnsPoly
+
+type RnsPoly
+pub fn RnsPoly::from_limbs(Array[@ntt.Poly]) -> Self
+pub fn RnsPoly::limb(Self, Int32) -> @ntt.Poly
+pub fn RnsPoly::prefix(Self, Int32) -> Self
+pub fn RnsPoly::size(Self) -> Int32
+
+// Type aliases
+
+// Traits

@@ -29,9 +29,12 @@ pub fn ReferenceRing::new(Int32, UInt64) -> Self raise RingError
 
 type Ring
 pub fn Ring::add(Self, Poly, Poly) -> Poly
+pub fn Ring::add_scalar(Self, Poly, UInt64) -> Poly
+pub fn Ring::convert(Self, Poly) -> Poly
 pub fn Ring::degree(Self) -> Int32
 pub fn Ring::forward(Self, Poly) -> Poly
 pub fn Ring::from_residues(Self, FixedArray[UInt64]) -> Poly raise RingError
+pub fn Ring::from_signed(Self, FixedArray[Int32]) -> Poly raise RingError
 pub fn Ring::inverse(Self, Poly) -> Poly
 pub fn Ring::modulus(Self) -> @modarith.Modulus
 pub fn Ring::mul(Self, Poly, Poly) -> Poly
