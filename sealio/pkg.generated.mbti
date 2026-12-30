@@ -1,0 +1,54 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/sealio"
+
+import {
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/bfv",
+  "sayoi7799/moon_fhe/params",
+}
+
+// Values
+pub fn load_ciphertext(@params.Context, Bytes) -> @bfv.Ciphertext raise SealError
+
+pub fn load_params(Bytes) -> @params.Params raise SealError
+
+pub fn load_plaintext(@params.Context, Bytes) -> @bfv.Plaintext raise SealError
+
+pub fn load_public_key(@params.Context, Bytes) -> @bfv.PublicKey raise SealError
+
+pub fn load_relin_keys(@params.Context, Bytes) -> @bfv.RelinKeys raise SealError
+
+pub fn load_secret_key(@params.Context, Bytes) -> @bfv.SecretKey raise SealError
+
+pub fn save_ciphertext(@params.Context, @bfv.Ciphertext) -> Bytes
+
+pub fn save_params(@params.Params) -> Bytes
+
+pub fn save_plaintext(@bfv.Plaintext) -> Bytes
+
+pub fn save_public_key(@params.Context, @bfv.PublicKey) -> Bytes
+
+pub fn save_relin_keys(@params.Context, @bfv.RelinKeys) -> Bytes
+
+pub fn save_secret_key(@params.Context, @bfv.SecretKey) -> Bytes
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SealError {
+  Truncated(offset~ : Int32)
+  NotSeal(offset~ : Int32)
+  UnsupportedVersion(major~ : Int32, minor~ : Int32)
+  Compressed(mode~ : Int32)
+  WrongSize(offset~ : Int32, stated~ : UInt64)
+  InvalidField(name~ : String, offset~ : Int32, value~ : UInt64)
+  ParameterMismatch
+  Seeded
+  Params(@params.ParamsError)
+  Contents(@bfv.BfvError)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

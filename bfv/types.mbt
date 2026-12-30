@@ -18,6 +18,10 @@ pub(all) suberror BfvError {
   CiphertextTooLarge(Int32)
   /// Relinearization keys cover ciphertexts of 2 or 3 polynomials only.
   CannotRelinearize(Int32)
+  /// Imported data has the wrong shape, or a residue is not below its prime.
+  MalformedResidues
+  /// Imported data is no secret key: its coefficients are not all -1, 0 or 1.
+  NotTernary
   /// The random source failed.
   Random(@sample.RandomError)
 }
