@@ -25,6 +25,13 @@ fn run(degree : Int32) -> Unit raise {
   let secret_key = @bfv.SecretKey::generate(context, source)
   let public_key = @bfv.PublicKey::generate(context, secret_key, source)
   let relin_keys = @bfv.RelinKeys::generate(context, secret_key, source)
+  let galois_keys = @bfv.GaloisKeys::generate(
+    context,
+    secret_key,
+    source,
+    steps=[1],
+    columns=false,
+  )
   let values = Array::makei(degree, i => i.to_uint64())
   let plaintext = encoder.encode(values)
   let a = @bfv.encrypt(context, public_key, plaintext, source)
@@ -38,6 +45,9 @@ fn run(degree : Int32) -> Unit raise {
   measure("mul_plain", () => ignore(@bfv.mul_plain(context, a, plaintext)))
   let b = @bfv.encrypt(context, public_key, plaintext, source)
   measure("multiply (exact)", () => ignore(@bfv.multiply(context, a, b)))
+  measure("rotate_rows", () => {
+    ignore(@bfv.rotate_rows(context, a, 1, galois_keys))
+  })
   measure("relinearize", () => {
     ignore(@bfv.relinearize(context, product, relin_keys))
   })
