@@ -16,3 +16,4 @@ cmake --build _build/interop --config Release
 | 命令 | 输出 | 用在 |
 |---|---|---|
 | `seal_tool ntt-vectors` | 每个默认素数的单位根、部分 NTT 输出和全部输出的校验和 | `ntt/ring_test.mbt` |
+| `seal_tool fresh-noise` | 默认参数下 200 次全新加密的噪声预算范围 | `bfv/encrypt_test.mbt` |

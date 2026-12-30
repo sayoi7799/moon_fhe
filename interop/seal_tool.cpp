@@ -2,6 +2,7 @@
 #include "seal/seal.h"
 #include "seal/util/ntt.h"
 #include "seal/util/uintarithsmallmod.h"
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -36,6 +37,42 @@ static void ntt_vectors()
     }
 }
 
+// Range of the fresh noise budget over 200 encryptions with new keys every 10.
+static void fresh_noise()
+{
+    for (std::size_t degree : { 4096, 8192 })
+    {
+        EncryptionParameters parms(scheme_type::bfv);
+        parms.set_poly_modulus_degree(degree);
+        parms.set_coeff_modulus(CoeffModulus::BFVDefault(degree));
+        parms.set_plain_modulus(PlainModulus::Batching(degree, 20));
+        SEALContext context(parms);
+        int low = 1000, high = 0;
+        for (int round = 0; round < 20; round++)
+        {
+            KeyGenerator keygen(context);
+            PublicKey public_key;
+            keygen.create_public_key(public_key);
+            Encryptor encryptor(context, public_key);
+            Decryptor decryptor(context, keygen.secret_key());
+            for (int i = 0; i < 10; i++)
+            {
+                Plaintext plain(degree);
+                for (std::size_t j = 0; j < degree; j++)
+                {
+                    plain[j] = (j * j + i) % parms.plain_modulus().value();
+                }
+                Ciphertext encrypted;
+                encryptor.encrypt(plain, encrypted);
+                int budget = decryptor.invariant_noise_budget(encrypted);
+                low = std::min(low, budget);
+                high = std::max(high, budget);
+            }
+        }
+        std::cout << degree << ": " << low << ".." << high << "\n";
+    }
+}
+
 int main(int argc, char **argv)
 {
     std::string command = argc > 1 ? argv[1] : "";
@@ -44,6 +81,11 @@ int main(int argc, char **argv)
         ntt_vectors();
         return 0;
     }
-    std::cerr << "usage: seal_tool ntt-vectors\n";
+    if (command == "fresh-noise")
+    {
+        fresh_noise();
+        return 0;
+    }
+    std::cerr << "usage: seal_tool ntt-vectors | fresh-noise\n";
     return 2;
 }

@@ -1,0 +1,45 @@
+// Generated file, DON'T EDIT IT
+package "sayoi7799/moon_fhe/bfv"
+
+import {
+  "moonbitlang/core/debug",
+  "sayoi7799/moon_fhe/params",
+  "sayoi7799/moon_fhe/sample",
+}
+
+// Values
+pub fn decrypt(@params.Context, SecretKey, Ciphertext) -> Plaintext raise BfvError
+
+pub fn encrypt(@params.Context, PublicKey, Plaintext, @sample.RandomSource) -> Ciphertext raise BfvError
+
+pub fn noise_budget(@params.Context, SecretKey, Ciphertext) -> Int32 raise BfvError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror BfvError {
+  ParameterMismatch
+  PlaintextTooLong(length~ : Int32, degree~ : Int32)
+  PlaintextOutOfRange(index~ : Int32, value~ : UInt64)
+  NoiseBudgetExhausted
+  Random(@sample.RandomError)
+}
+
+// Types and methods
+type Ciphertext
+pub fn Ciphertext::residues(Self, Int32, Int32) -> FixedArray[UInt64]
+pub fn Ciphertext::size(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+type Plaintext
+pub fn Plaintext::coeffs(Self) -> FixedArray[UInt64]
+pub fn Plaintext::from_coeffs(@params.Context, ArrayView[UInt64]) -> Self raise BfvError
+
+type PublicKey
+pub fn PublicKey::generate(@params.Context, SecretKey, @sample.RandomSource) -> Self raise BfvError
+
+type SecretKey
+pub fn SecretKey::generate(@params.Context, @sample.RandomSource) -> Self raise BfvError
+
+// Type aliases
+
+// Traits
